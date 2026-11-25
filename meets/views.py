@@ -44,11 +44,24 @@ def detail_context(meet, user):
     }
 
 
-@require_GET
-def home(request, page='home'):
+def create_modal_context():
     date, window = initial_slot()
     today = timezone.localdate()
     days = [today + timedelta(days=offset) for offset in range(7)]
+    return {
+        'date': date,
+        'window': window,
+        'day_options': [(day, DAYS[day.weekday()]) for day in days if day.weekday() < len(DAYS)],
+        'windows': Meet.Window.choices,
+        'topics': Meet.Topic.choices,
+        'join_modes': Meet.JoinMode.choices,
+        'buildings': BUILDINGS,
+    }
+
+
+@require_GET
+def home(request, page='home'):
+    today = timezone.localdate()
     meet_list = []
     if page != 'rooms_page':
         for meet in meet_queryset().filter(date__gte=today):
@@ -69,13 +82,7 @@ def home(request, page='home'):
         'page': page,
         'meet_list': meet_list,
         'detail': detail,
-        'date': date,
-        'window': window,
-        'day_options': [(day, DAYS[day.weekday()]) for day in days if day.weekday() < len(DAYS)],
-        'windows': Meet.Window.choices,
-        'topics': Meet.Topic.choices,
-        'join_modes': Meet.JoinMode.choices,
-        'buildings': BUILDINGS,
+        **create_modal_context(),
     })
 
 

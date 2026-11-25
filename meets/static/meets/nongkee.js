@@ -192,8 +192,8 @@ document.addEventListener('keydown', event => {
     }
   }
 });
-detail.addEventListener('submit', event => {
-  const prompt = event.target.dataset.confirm;
+document.addEventListener('submit', event => {
+  const prompt = event.target.dataset?.confirm;
   if (prompt && !window.confirm(prompt)) event.preventDefault();
 });
 if (!detail.hidden) setModal('detail');
@@ -209,3 +209,70 @@ function filterMeets() {
 }
 query?.addEventListener('input', filterMeets);
 document.querySelector('#my-meets')?.addEventListener('change', filterMeets);
+
+const copyBtn = document.querySelector('[data-copy-handle]');
+copyBtn?.addEventListener('click', async () => {
+  const handle = copyBtn.dataset.copyHandle;
+  const original = copyBtn.textContent;
+  try {
+    await navigator.clipboard.writeText(handle);
+    copyBtn.textContent = 'Tersalin!';
+    setTimeout(() => { copyBtn.textContent = original; }, 1600);
+  } catch {
+    const input = document.querySelector('#friend-handle');
+    if (input) {
+      input.value = handle;
+      input.select();
+    }
+  }
+});
+
+const friendSearch = document.querySelector('#friend-search');
+const friendTabs = [...document.querySelectorAll('[data-friend-tab]')];
+const friendMeetOnly = document.querySelector('#friend-in-meet');
+let activeFriendTab = 'all';
+
+function filterFriends() {
+  const cards = [...document.querySelectorAll('[data-friend-group]')];
+  if (!cards.length) return;
+  const term = (friendSearch?.value || '').trim().toLowerCase();
+  const meetOnly = Boolean(friendMeetOnly?.checked);
+  for (const card of cards) {
+    const matchesTab = activeFriendTab === 'all' || card.dataset.friendGroup === activeFriendTab;
+    const matchesMeet = !meetOnly || card.dataset.inMeet === '1';
+    const matchesText = !term || card.textContent.toLowerCase().includes(term);
+    card.hidden = !(matchesTab && matchesMeet && matchesText);
+  }
+  document.querySelectorAll('[data-friend-section]').forEach(section => {
+    const hasVisible = [...section.querySelectorAll('[data-friend-group]')].some(card => !card.hidden);
+    section.hidden = !hasVisible;
+  });
+  const emptyNotice = document.querySelector('#friend-empty-filter');
+  if (emptyNotice) emptyNotice.hidden = cards.some(card => !card.hidden);
+}
+
+friendSearch?.addEventListener('input', filterFriends);
+friendMeetOnly?.addEventListener('change', filterFriends);
+friendTabs.forEach(tab => {
+  tab.addEventListener('click', () => {
+    activeFriendTab = tab.dataset.friendTab;
+    friendTabs.forEach(item => {
+      const selected = item === tab;
+      item.classList.toggle('active', selected);
+      item.setAttribute('aria-selected', selected);
+    });
+    filterFriends();
+  });
+});
+
+let lastPrefilledTitle = '';
+document.querySelector('.friends-panel')?.addEventListener('click', event => {
+  const inviteBtn = event.target.closest('[data-invite-friend]');
+  if (!inviteBtn || !createForm) return;
+  const titleInput = document.querySelector('#newTitle');
+  if (titleInput && (!titleInput.value.trim() || titleInput.value === lastPrefilledTitle)) {
+    lastPrefilledTitle = `Nongkee bareng ${inviteBtn.dataset.inviteFriend}`;
+    titleInput.value = lastPrefilledTitle;
+  }
+  openCreate(inviteBtn);
+});

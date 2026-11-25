@@ -123,3 +123,34 @@ class AccountFlows(TestCase):
         self.web.post("/profile/", {"first_name": "Sari", "classes": b})
         self.web.post("/friends/", {"action": "invite", "handle": "adi123"})
         self.assertNotContains(self.web.get("/friends/"), "This person is in your class")
+
+    def test_friends_suggestions_active_meet_and_unfriend(self):
+        from .profiles import catalogue
+        course = next(iter(catalogue()))
+        self.native.post("/profile/", {"first_name": "Adi", "handle": "adi123", "classes": course, "interests": "Python"})
+        self.web.post("/profile/", {"first_name": "Sari", "classes": course, "interests": "Python"})
+
+        friends_page = self.web.get("/friends/")
+        self.assertContains(friends_page, "Mungkin kamu kenal")
+        self.assertContains(friends_page, "@adi123")
+        self.assertContains(friends_page, 'data-copy-handle=')
+        self.assertContains(friends_page, 'id="createModal"')
+
+        state = self.native.get("/api/state/").json()
+        slot = {"date": state["date"], "window": state["window"]}
+        rooms = self.native.get("/api/state/", {**slot, "building": "casual", "picker": "1"}).json()["rooms"]
+        self.native.post("/meets/create/", {**slot, "room": rooms[0]["name"], "title": "Ngoding Bareng",
+                                            "topic": "WebDev", "join_mode": "direct"})
+
+        self.web.post("/friends/", {"action": "invite", "handle": "adi123"})
+        self.assertNotContains(self.web.get("/friends/"), "Ngoding Bareng")
+
+        person, = self.native.get("/friends/").json()["people"]
+        self.native.post("/friends/", {"action": "accept", "id": person["id"]})
+        accepted_page = self.web.get("/friends/")
+        self.assertContains(accepted_page, "Ngoding Bareng")
+        self.assertContains(accepted_page, "Ajak Nongkee")
+
+        self.web.post("/friends/", {"action": "unfriend", "id": person["id"]})
+        self.assertEqual(self.native.get("/friends/").json()["people"], [])
+        self.assertEqual(self.native.post("/friends/", {"action": "unfriend", "id": person["id"]}).status_code, 400)

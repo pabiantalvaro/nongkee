@@ -1,13 +1,212 @@
 <section class="friends-panel">
-<form method="post" class="invite">{% csrf_token %}<input type="hidden" name="action" value="invite">
-<label for="friend-handle">Cari teman lewat username</label><div><input id="friend-handle" required name="handle" maxlength="31" placeholder="@username" autocapitalize="none" autocomplete="off">
-<button class="primary">Kirim undangan</button></div></form>
-{% if friend_error %}<p class="form-error" role="alert">{{ friend_error }}</p>{% endif %}
-{% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
-{% for person in people %}<article class="friend-card"><div class="friend-avatar">{% if person.avatar %}<img src="{{ person.avatar }}" alt="">{% else %}{{ person.name|first|upper }}{% endif %}</div>
-<div><h2>{{ person.name }}</h2><small>@{{ person.handle }} · {{ person.status }}</small>
-{% if person.shared_classes %}<p class="match"><b>This person is in your class</b><br>{{ person.shared_classes|join:", " }}</p>{% endif %}
-{% if person.shared_interests %}<p>Minat bersama · {{ person.shared_interests|join:", " }}</p>{% endif %}</div>
-{% if person.status != 'Friends' %}<form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ person.id }}">{% if person.status == 'Permintaan masuk' %}<button class="primary" name="action" value="accept">Terima</button>{% endif %}<button class="secondary" name="action" value="dismiss">{% if person.status == 'Terkirim' %}Tarik undangan{% else %}Tolak{% endif %}</button></form>{% endif %}
-</article>{% empty %}<div class="empty-state"><h2>Belum ada teman</h2><p>Bagikan username <strong>@{{ user.student.handle }}</strong> atau undang teman dengan username mereka.</p></div>{% endfor %}
+  <div class="friends-top">
+    <form method="post" class="invite">{% csrf_token %}
+      <input type="hidden" name="action" value="invite">
+      <label for="friend-handle">Cari teman lewat username</label>
+      <div>
+        <input id="friend-handle" required name="handle" maxlength="31" placeholder="@username" autocapitalize="none" autocomplete="off">
+        <button class="primary">Kirim undangan</button>
+      </div>
+    </form>
+    <div class="handle-share">
+      <div>
+        <span class="handle-share-label">Username kamu</span>
+        <strong id="my-handle">@{{ user.student.handle }}</strong>
+      </div>
+      <button type="button" class="secondary small-btn" data-copy-handle="@{{ user.student.handle }}">Salin username</button>
+    </div>
+  </div>
+
+  {% if friend_error %}<p class="form-error" role="alert">{{ friend_error }}</p>{% endif %}
+  {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+
+  {% if suggestions %}
+    <section class="friends-section suggestions-block" aria-labelledby="suggestions-heading">
+      <div class="section-head">
+        <h2 id="suggestions-heading">Mungkin kamu kenal</h2>
+        <span class="section-count">{{ suggestions|length }} saran</span>
+      </div>
+      <div class="suggestions-grid">
+        {% for item in suggestions %}
+          <article class="suggestion-card">
+            <div class="friend-card-head">
+              <div class="friend-avatar">{% if item.avatar %}<img src="{{ item.avatar }}" alt="">{% else %}{{ item.name|first|upper }}{% endif %}</div>
+              <div class="friend-ident">
+                <h3>{{ item.name }}</h3>
+                <small>@{{ item.handle }}</small>
+              </div>
+              <form method="post" class="suggestion-action">{% csrf_token %}
+                <input type="hidden" name="action" value="invite">
+                <input type="hidden" name="handle" value="{{ item.handle }}">
+                <button class="primary small-btn">Undang</button>
+              </form>
+            </div>
+            {% if item.shared_classes %}
+              <div class="chip-row">
+                {% for cls in item.shared_classes|slice:":2" %}<span class="pill-chip class-chip">Sekelas · {{ cls }}</span>{% endfor %}
+                {% if item.shared_classes|length > 2 %}<span class="pill-chip">+{{ item.shared_classes|length|add:"-2" }} kelas</span>{% endif %}
+              </div>
+            {% endif %}
+            {% if item.shared_interests %}
+              <div class="chip-row">
+                {% for interest in item.shared_interests|slice:":3" %}<span class="pill-chip">{{ interest }}</span>{% endfor %}
+              </div>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if people %}
+    <div class="friends-toolbar">
+      <input type="search" id="friend-search" placeholder="Cari nama, @username, kelas, atau minat…" aria-label="Cari teman">
+      <div class="friend-tabs" role="tablist" aria-label="Filter status teman">
+        <button type="button" class="mini-pill active" data-friend-tab="all" aria-selected="true">Semua ({{ people|length }})</button>
+        <button type="button" class="mini-pill" data-friend-tab="accepted" aria-selected="false">Teman ({{ accepted|length }})</button>
+        <button type="button" class="mini-pill" data-friend-tab="incoming" aria-selected="false">Masuk ({{ incoming|length }})</button>
+        <button type="button" class="mini-pill" data-friend-tab="sent" aria-selected="false">Terkirim ({{ sent|length }})</button>
+      </div>
+      <label class="friend-meet-filter"><input type="checkbox" id="friend-in-meet"> Sedang di Meet</label>
+    </div>
+
+    {% if incoming %}
+      <section class="friends-section" data-friend-section="incoming" aria-labelledby="incoming-heading">
+        <div class="section-head">
+          <h2 id="incoming-heading">Permintaan masuk</h2>
+          <span class="section-count incoming-pill">{{ incoming|length }}</span>
+        </div>
+        <div class="friends-grid">
+          {% for person in incoming %}
+            <article class="friend-card is-incoming" data-friend-group="incoming" data-in-meet="0">
+              <div class="friend-card-head">
+                <div class="friend-avatar">{% if person.avatar %}<img src="{{ person.avatar }}" alt="">{% else %}{{ person.name|first|upper }}{% endif %}</div>
+                <div class="friend-ident">
+                  <h3>{{ person.name }}</h3>
+                  <small>@{{ person.handle }} · {{ person.status }}</small>
+                </div>
+              </div>
+              <div class="friend-card-body">
+                {% if person.shared_classes %}
+                  <div class="match">
+                    <b>This person is in your class</b>
+                    <div class="chip-row">{% for cls in person.shared_classes %}<span class="pill-chip class-chip">{{ cls }}</span>{% endfor %}</div>
+                  </div>
+                {% endif %}
+                {% if person.shared_interests %}
+                  <div class="interests-line">
+                    <span>Minat bersama</span>
+                    <div class="chip-row">{% for interest in person.shared_interests %}<span class="pill-chip">{{ interest }}</span>{% endfor %}</div>
+                  </div>
+                {% endif %}
+              </div>
+              <form method="post" class="friend-card-actions">{% csrf_token %}
+                <input type="hidden" name="id" value="{{ person.id }}">
+                <button class="primary small-btn" name="action" value="accept">Terima</button>
+                <button class="secondary small-btn" name="action" value="dismiss">Tolak</button>
+              </form>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+
+    {% if accepted %}
+      <section class="friends-section" data-friend-section="accepted" aria-labelledby="accepted-heading">
+        <div class="section-head">
+          <h2 id="accepted-heading">Teman</h2>
+          <span class="section-count">{{ accepted|length }}</span>
+        </div>
+        <div class="friends-grid">
+          {% for person in accepted %}
+            <article class="friend-card is-friend" data-friend-group="accepted" data-in-meet="{% if person.active_meet %}1{% else %}0{% endif %}">
+              <div class="friend-card-head">
+                <div class="friend-avatar">{% if person.avatar %}<img src="{{ person.avatar }}" alt="">{% else %}{{ person.name|first|upper }}{% endif %}</div>
+                <div class="friend-ident">
+                  <h3>{{ person.name }}</h3>
+                  <small>@{{ person.handle }} · {{ person.status }}</small>
+                </div>
+              </div>
+              <div class="friend-card-body">
+                {% if person.active_meet %}
+                  <a class="meet-live-pill" href="{% url 'meets:home' %}?meet={{ person.active_meet.id }}">
+                    <span>Sedang di Meet: <strong>{{ person.active_meet.title }}</strong> · {{ person.active_meet.room }} ({{ person.active_meet.window }} WIB)</span>
+                  </a>
+                {% endif %}
+                {% if person.next_class %}
+                  <p class="next-class-line">Kelas berikutnya: <strong>{{ person.next_class.label }}</strong> · {{ person.next_class.date }} {{ person.next_class.time }} WIB</p>
+                {% endif %}
+                {% if person.shared_classes %}
+                  <div class="match">
+                    <b>This person is in your class</b>
+                    <div class="chip-row">{% for cls in person.shared_classes %}<span class="pill-chip class-chip">{{ cls }}</span>{% endfor %}</div>
+                  </div>
+                {% endif %}
+                {% if person.shared_interests %}
+                  <div class="interests-line">
+                    <span>Minat bersama</span>
+                    <div class="chip-row">{% for interest in person.shared_interests %}<span class="pill-chip">{{ interest }}</span>{% endfor %}</div>
+                  </div>
+                {% endif %}
+              </div>
+              <div class="friend-card-actions">
+                <button type="button" class="primary small-btn" data-invite-friend="{{ person.name }}">Ajak Nongkee</button>
+                <form method="post" data-confirm="Hapus {{ person.name }} dari daftar teman?">{% csrf_token %}
+                  <input type="hidden" name="id" value="{{ person.id }}">
+                  <button class="secondary small-btn danger-ghost" name="action" value="unfriend">Hapus teman</button>
+                </form>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+
+    {% if sent %}
+      <section class="friends-section" data-friend-section="sent" aria-labelledby="sent-heading">
+        <div class="section-head">
+          <h2 id="sent-heading">Terkirim</h2>
+          <span class="section-count">{{ sent|length }}</span>
+        </div>
+        <div class="friends-grid">
+          {% for person in sent %}
+            <article class="friend-card is-sent" data-friend-group="sent" data-in-meet="0">
+              <div class="friend-card-head">
+                <div class="friend-avatar">{% if person.avatar %}<img src="{{ person.avatar }}" alt="">{% else %}{{ person.name|first|upper }}{% endif %}</div>
+                <div class="friend-ident">
+                  <h3>{{ person.name }}</h3>
+                  <small>@{{ person.handle }} · {{ person.status }}</small>
+                </div>
+              </div>
+              <div class="friend-card-body">
+                {% if person.shared_classes %}
+                  <div class="match">
+                    <b>This person is in your class</b>
+                    <div class="chip-row">{% for cls in person.shared_classes %}<span class="pill-chip class-chip">{{ cls }}</span>{% endfor %}</div>
+                  </div>
+                {% endif %}
+                {% if person.shared_interests %}
+                  <div class="interests-line">
+                    <span>Minat bersama</span>
+                    <div class="chip-row">{% for interest in person.shared_interests %}<span class="pill-chip">{{ interest }}</span>{% endfor %}</div>
+                  </div>
+                {% endif %}
+              </div>
+              <form method="post" class="friend-card-actions">{% csrf_token %}
+                <input type="hidden" name="id" value="{{ person.id }}">
+                <button class="secondary small-btn" name="action" value="dismiss">Tarik undangan</button>
+              </form>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+
+    <p id="friend-empty-filter" class="notice" hidden>Tidak ada teman yang cocok dengan filter ini.</p>
+  {% else %}
+    <div class="empty-state">
+      <h2>Belum ada teman</h2>
+      <p>Bagikan username <strong>@{{ user.student.handle }}</strong> atau undang teman dengan username mereka.</p>
+    </div>
+  {% endif %}
 </section>
