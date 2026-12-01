@@ -49,3 +49,12 @@ docker compose -f compose.yaml -f compose.firebase.yaml up --build -d
 ```
 
 Jika host menyediakan Application Default Credentials, gunakan `docker compose up --build -d`. Migrasi berjalan saat startup. Tanpa konfigurasi Firebase, login email tetap berfungsi. Buka domain melalui HTTPS dan arahkan NONGKEE_URL di klien desktop ke URL tersebut. Untuk menguji rilis, periksa login, hubungkan Google dari akun lama, unggah foto, kirim undangan antar-username dan cocokkan rombel dari dua akun. Jadwal mingguan pada profil berasal dari ekspor lokal, termasuk saat libur akademik.
+
+## Catatan Perubahan
+
+### Pembaruan GUI Friends (`meets`)
+- **Pengelompokan & filter**: Daftar koneksi kini dipisah menjadi **Permintaan masuk**, **Teman**, dan **Terkirim**, lengkap dengan kolom pencarian (`#friend-search`), tab status, serta filter **Sedang di Meet** ([`meets/templates/meets/friends.html`](meets/templates/meets/friends.html), [`meets/static/meets/nongkee.js`](meets/static/meets/nongkee.js)).
+- **Saran teman & salin username**: Menambahkan rekomendasi teman berdasarkan kesamaan rombel dan minat (`friend_suggestions` di [`meets/social.py`](meets/social.py)) serta kartu **Username kamu** dengan tombol **Salin username**.
+- **Status Meet aktif & jadwal kelas berikutnya**: Kartu teman yang sudah berteman menampilkan tautan langsung ke meet aktif yang sedang diikuti/dibuat (`_active_meets_by_user`) dan informasi kelas berikutnya (`next_class`).
+- **Ajak Nongkee & Hapus teman**: Tombol **Ajak Nongkee** membuka modal pembuatan meet langsung dari halaman Friends (`create_modal_context` di [`meets/views.py`](meets/views.py)) dengan judul terisi otomatis, serta dukungan `action="unfriend"` dengan konfirmasi.
+- **Tampilan & pengujian**: Pembaruan tata letak grid 2 kolom responsif dan chip di [`meets/static/meets/nongkee.css`](meets/static/meets/nongkee.css), serta penambahan uji `test_friends_suggestions_active_meet_and_unfriend` di [`meets/tests.py`](meets/tests.py).
