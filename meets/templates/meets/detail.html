@@ -48,26 +48,26 @@
 
     <!-- Right column: Host Info & Attendees -->
     <div class="meet-right-col">
-      <a href="{% url 'meets:profile_user' detail.meet.host.username %}" id="host" class="host-card" style="text-decoration:none;color:inherit;">
+      <div id="host" class="host-card">
         <div class="av host-avatar-large" aria-hidden="true">{{ detail.meet.host.get_username|first|upper }}</div>
         <div class="host-text">
           <span class="host-label">Meet Host</span>
           <p class="host-username">{{ detail.meet.host.get_username }}</p>
         </div>
-      </a>
+      </div>
 
       <div class="detail-people">
         <h3 id="ma">Attendees ({{ detail.attendees|length|add:1 }})</h3>
         <div id="att">
-          <a href="{% url 'meets:profile_user' detail.meet.host.username %}" class="at" style="text-decoration:none;color:inherit;">
+          <div class="at">
             <div class="av" aria-hidden="true">{{ detail.meet.host.get_username|first|upper }}</div>
             <p>{{ detail.meet.host.get_username }} <span class="host-pill-small">Host</span></p>
-          </a>
+          </div>
           {% for member in detail.attendees %}
-            <a href="{% url 'meets:profile_user' member.user.username %}" class="at" style="text-decoration:none;color:inherit;">
+            <div class="at">
               <div class="av{% if member.user == request.user %} me{% endif %}" aria-hidden="true">{{ member.user.get_username|first|upper }}</div>
               <p>{{ member.user.get_username }}</p>
-            </a>
+            </div>
           {% endfor %}
         </div>
       </div>
