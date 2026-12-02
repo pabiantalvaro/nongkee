@@ -63,17 +63,48 @@ class Participation(models.Model):
 class UserProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='profile')
     display_name = models.CharField(max_length=100, blank=True)
-    avatar_url = models.CharField(max_length=300, blank=True, default='')
+    avatar_url = models.TextField(blank=True, default='')
+    banner_url = models.TextField(blank=True, default='preset:emerald')
     npm = models.CharField(max_length=20, blank=True, default='')
     major = models.CharField(max_length=60, default='Ilmu Komputer')
-    bio = models.CharField(max_length=200, blank=True, default='')
+    location = models.CharField(max_length=80, blank=True, default='Gedung Baru, Depok')
+    bio = models.CharField(max_length=280, blank=True, default='')
+    custom_status = models.CharField(max_length=140, blank=True, default='')
+    status_icon = models.CharField(max_length=32, blank=True, default='headphones')
+    github_handle = models.CharField(max_length=80, blank=True, default='')
+    instagram_handle = models.CharField(max_length=80, blank=True, default='')
+    steam_handle = models.CharField(max_length=80, blank=True, default='')
+    website_url = models.CharField(max_length=200, blank=True, default='')
     enrolled_classes = models.JSONField(default=list, blank=True)
+    interests = models.JSONField(default=list, blank=True)
 
     def __str__(self):
         return self.display_name or self.user.username
 
     def get_avatar_display(self):
         return (self.display_name or self.user.username)[:1].upper()
+
+
+class BlogPost(models.Model):
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='blog_posts')
+    title = models.CharField(max_length=140)
+    content = models.TextField(max_length=4000)
+    tags = models.CharField(max_length=160, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+
+    def tag_list(self):
+        return [t.strip() for t in self.tags.split(',') if t.strip()]
+
+    def read_minutes(self):
+        words = len((self.content or '').split())
+        return max(1, round(words / 160))
+
+    def __str__(self):
+        return f'{self.title} ({self.author.username})'
 
 
 class Friendship(models.Model):

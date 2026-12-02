@@ -1,6 +1,5 @@
 // ==========================================================================
-// nongkee Core Client Application Script
-// Resilient, error-guarded, responsive interactions
+// nongkee Core Client Application Script (Modals, Rooms, Friends, Profile Menu)
 // ==========================================================================
 
 const stage = document.querySelector('#stage');
@@ -14,11 +13,6 @@ const scrim = document.querySelector('#scrim');
 let lastTrigger = null;
 let detailRequest = null;
 let picker = null;
-let meetChatTimer = null;
-let chatPollTimer = null;
-let currentChatFriendId = null;
-
-const chatUrl = stage?.dataset?.chatUrl || '/api/chat/messages/';
 
 function getCsrfToken() {
   const match = document.cookie.match(/csrftoken=([^;]+)/);
@@ -35,61 +29,18 @@ function setModal(name, trigger) {
     stage.classList.toggle('open-detail', name === 'detail');
     stage.classList.toggle('open-create', name === 'create');
   }
-  if (detail) {
-    detail.hidden = name !== 'detail';
-  }
-  if (createForm) {
-    createForm.hidden = name !== 'create';
-  }
-  if (scrim) {
-    scrim.hidden = !name;
-  }
+  if (detail) detail.hidden = name !== 'detail';
+  if (createForm) createForm.hidden = name !== 'create';
+  if (scrim) scrim.hidden = !name;
 
-  // Focus management
   if (name) {
     lastTrigger = trigger || lastTrigger;
     const focusTarget = document.querySelector(name === 'create' ? '#newTitle' : '#closeDetail');
-    try {
-      focusTarget?.focus();
-    } catch (e) {}
+    try { focusTarget?.focus(); } catch (e) {}
   } else {
-    try {
-      lastTrigger?.focus();
-    } catch (e) {}
+    try { lastTrigger?.focus(); } catch (e) {}
     if (new URLSearchParams(location.search).has('meet')) {
       history.replaceState(null, '', location.pathname);
-    }
-  }
-
-  // Manage live Meet Chat polling inside Meet Detail modal
-  clearInterval(meetChatTimer);
-  if (name === 'detail') {
-    const meetBox = document.querySelector('.meet-chat-section');
-    if (meetBox && meetBox.dataset.meetId) {
-      const mid = meetBox.dataset.meetId;
-      pollMeetChat(mid);
-      meetChatTimer = setInterval(() => pollMeetChat(mid), 2500);
-
-      const meetForm = document.querySelector('#meetChatForm');
-      if (meetForm && !meetForm._bound) {
-        meetForm._bound = true;
-        meetForm.addEventListener('submit', async ev => {
-          ev.preventDefault();
-          const input = meetForm.querySelector('.meet-chat-input');
-          const txt = input?.value?.trim();
-          if (!txt) return;
-          const body = new FormData(meetForm);
-          if (input) input.value = '';
-          try {
-            const resp = await fetch(chatUrl, {
-              method: 'POST',
-              body: body,
-              headers: { 'X-CSRFToken': getCsrfToken() },
-            });
-            if (resp.ok) await pollMeetChat(mid);
-          } catch (e) {}
-        });
-      }
     }
   }
 }
@@ -140,9 +91,7 @@ function connectRoomFilters(filters, target, pickerMode = false) {
       if (pickerMode) {
         const available = target.querySelector('[data-available]')?.dataset?.available;
         const availEl = document.querySelector('#availCount');
-        if (availEl && available !== undefined) {
-          availEl.textContent = `${available} available`;
-        }
+        if (availEl && available !== undefined) availEl.textContent = `${available} available`;
         if (preselected) {
           const button = [...target.querySelectorAll('[data-room]:enabled')].find(item => item.dataset.room === preselected);
           if (button) selectRoom(preselected);
@@ -170,9 +119,7 @@ function connectRoomFilters(filters, target, pickerMode = false) {
         filters.querySelector('select').value = values.date;
       }
       filters.querySelectorAll('input[type="radio"]').forEach(input => {
-        if (values[input.name] !== undefined) {
-          input.checked = input.value === values[input.name];
-        }
+        if (values[input.name] !== undefined) input.checked = input.value === values[input.name];
       });
     },
   };
@@ -193,9 +140,7 @@ function openCreate(trigger, slot, preselected = '') {
   picker?.refresh(preselected);
 }
 
-// --------------------------------------------------------------------------
-// Rooms Directory & Creation Modal Initialization
-// --------------------------------------------------------------------------
+// Rooms Directory & Creation Modal Init
 const directory = document.querySelector('#directoryFilters');
 if (directory) {
   const grid = document.querySelector('#roomsGrid');
@@ -212,9 +157,7 @@ if (directory) {
 if (createForm) {
   const roomList = document.querySelector('#roomScrollBox');
   const createFilters = document.querySelector('#createFilters');
-  if (createFilters && roomList) {
-    picker = connectRoomFilters(createFilters, roomList, true);
-  }
+  if (createFilters && roomList) picker = connectRoomFilters(createFilters, roomList, true);
   roomList?.addEventListener('click', event => {
     const button = event.target.closest('[data-room]:enabled');
     if (button) {
@@ -260,15 +203,13 @@ if (createForm) {
   });
 }
 
-// --------------------------------------------------------------------------
 // Meet Detail Card Clicks (Global Delegation)
-// --------------------------------------------------------------------------
 document.addEventListener('click', async event => {
   const card = event.target.closest('[data-detail-url]');
   if (!card || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 
   const detailBox = document.querySelector('#detailContent');
-  if (!detail || !detailBox) return; // Allow normal link navigation if modal not present
+  if (!detail || !detailBox) return;
 
   event.preventDefault();
   detailRequest?.abort();
@@ -294,43 +235,16 @@ document.addEventListener('click', async event => {
   }
 });
 
-// Close Detail and Scrim
 document.querySelector('#closeDetail')?.addEventListener('click', event => {
   event.preventDefault();
   setModal();
 });
-document.querySelector('#scrim')?.addEventListener('click', () => {
-  setModal();
-  closeChat();
-});
+document.querySelector('#scrim')?.addEventListener('click', () => setModal());
 
-// Keyboard controls
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
-    if (chatDrawer && !chatDrawer.hidden) {
-      closeChat();
-      return;
-    }
     const modal = createForm && !createForm.hidden ? createForm : detail;
     if (modal && !modal.hidden) setModal();
-  }
-  if (event.key === 'Tab') {
-    const modal = createForm && !createForm.hidden ? createForm : detail;
-    if (modal && !modal.hidden) {
-      const focusable = [...modal.querySelectorAll('a[href], button:enabled, input:enabled, select:enabled')]
-        .filter(element => element.tabIndex >= 0 && element.type !== 'hidden' && (element.type !== 'radio' || element.checked));
-      if (focusable.length > 0) {
-        const first = focusable[0];
-        const last = focusable.at(-1);
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    }
   }
 });
 
@@ -342,7 +256,7 @@ detail?.addEventListener('submit', event => {
 if (detail && !detail.hidden) setModal('detail');
 
 // --------------------------------------------------------------------------
-// Friends Page: Subtabs (Friends Circle vs My Scheduled Meets)
+// Friends Page: Tabs, Search, Status Filters, Copy Handle & Ajak Nongkee
 // --------------------------------------------------------------------------
 function switchFriendsTab(target) {
   const tabFriendsBtn = document.querySelector('#tabFriendsBtn');
@@ -370,115 +284,42 @@ function switchFriendsTab(target) {
 document.querySelector('#tabFriendsBtn')?.addEventListener('click', () => switchFriendsTab('friends'));
 document.querySelector('#tabMeetsBtn')?.addEventListener('click', () => switchFriendsTab('meets'));
 
-document.addEventListener('click', event => {
-  const tabBtn = event.target.closest('[data-tab]');
-  if (tabBtn) {
-    const tabName = tabBtn.dataset.tab;
-    if (tabName === 'tabMeets') switchFriendsTab('meets');
-    if (tabName === 'tabFriends') switchFriendsTab('friends');
-  }
+// Friends Search & Status Filter
+let activeFriendFilter = 'all';
+function applyFriendFilters() {
+  const q = (document.querySelector('#friendSearchInput')?.value || '').trim().toLowerCase();
+  document.querySelectorAll('#friendsGrid [data-friend-state]').forEach(card => {
+    const state = card.dataset.friendState || '';
+    const hay = card.dataset.friendSearch || '';
+    const matchState = activeFriendFilter === 'all' || state === activeFriendFilter;
+    const matchQuery = !q || hay.includes(q);
+    card.hidden = !(matchState && matchQuery);
+  });
+}
+
+document.querySelector('#friendSearchInput')?.addEventListener('input', applyFriendFilters);
+document.querySelectorAll('[data-friend-filter]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-friend-filter]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeFriendFilter = btn.dataset.friendFilter || 'all';
+    applyFriendFilters();
+  });
 });
 
-// --------------------------------------------------------------------------
-// Direct Chat Drawer (1-on-1 Real-Time Chat)
-// --------------------------------------------------------------------------
-const chatDrawer = document.querySelector('#chatDrawer');
-const chatMessagesBox = document.querySelector('#chatMessagesBox');
-const chatSendForm = document.querySelector('#chatSendForm');
-const chatRecipientId = document.querySelector('#chatRecipientId');
-const chatTextInput = document.querySelector('#chatTextInput');
-const chatPeerName = document.querySelector('#chatDrawerTitle');
-const chatPeerAv = document.querySelector('#chatPeerAv');
-const closeChatDrawer = document.querySelector('#closeChatDrawer');
-
-function escapeHtml(str) {
-  return (str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
-
-function formatChatBubble(msg) {
-  const safeName = escapeHtml(msg.sender_name || 'User');
-  const safeText = escapeHtml(msg.text || '');
-  const safeTime = escapeHtml(msg.time || '');
-  return `
-    <div class="chat-bubble ${msg.is_me ? 'me' : 'them'}">
-      <div class="chat-bubble-author">${safeName}</div>
-      <div class="chat-bubble-text">${safeText}</div>
-      <div class="chat-bubble-time">${safeTime}</div>
-    </div>
-  `;
-}
-
-function closeChat() {
-  if (chatDrawer) {
-    chatDrawer.hidden = true;
-  }
-  currentChatFriendId = null;
-  clearInterval(chatPollTimer);
-}
-
-closeChatDrawer?.addEventListener('click', closeChat);
-
-async function loadDirectChat(friendId, friendName) {
-  currentChatFriendId = friendId;
-  if (chatRecipientId) chatRecipientId.value = friendId;
-  if (chatPeerName) chatPeerName.textContent = friendName || 'Chat';
-  if (chatPeerAv) chatPeerAv.textContent = (friendName || '?')[0].toUpperCase();
-  if (chatDrawer) {
-    chatDrawer.hidden = false;
-  }
-  setTimeout(() => chatTextInput?.focus(), 50);
-
-  await pollDirectChat();
-  clearInterval(chatPollTimer);
-  chatPollTimer = setInterval(pollDirectChat, 2500);
-}
-
-async function pollDirectChat() {
-  if (!currentChatFriendId || !chatMessagesBox) return;
+// Copy @username button
+document.querySelector('#copyHandleBtn')?.addEventListener('click', async function() {
+  const handle = this.dataset.handle || '';
   try {
-    const res = await fetch(`${chatUrl}?friend=${currentChatFriendId}`);
-    if (!res.ok) return;
-    const data = await res.json();
-    if (data.messages && data.messages.length > 0) {
-      chatMessagesBox.innerHTML = data.messages.map(formatChatBubble).join('');
-      chatMessagesBox.scrollTop = chatMessagesBox.scrollHeight;
-    } else {
-      chatMessagesBox.innerHTML = '<div class="chat-empty-msg">No messages yet. Say hello!</div>';
-    }
+    await navigator.clipboard.writeText(handle);
+    const prev = this.textContent;
+    this.textContent = 'Tersalin!';
+    setTimeout(() => { this.textContent = prev; }, 1600);
   } catch (e) {}
-}
+});
 
-async function pollMeetChat(meetId) {
-  const box = document.querySelector('#meetChatBox');
-  if (!box || !meetId) return;
-  try {
-    const res = await fetch(`${chatUrl}?meet=${meetId}`);
-    if (!res.ok) return;
-    const data = await res.json();
-    if (data.messages && data.messages.length > 0) {
-      box.innerHTML = data.messages.map(formatChatBubble).join('');
-      box.scrollTop = box.scrollHeight;
-    } else {
-      box.innerHTML = '<div class="chat-empty-msg">No messages yet. Say hi to fellow nongkeers!</div>';
-    }
-  } catch (e) {}
-}
-
-// Global click handlers for chat, invitations, and modal dismissal
+// Global click handlers for Ajak Nongkee and modal dismissal
 document.addEventListener('click', event => {
-  const chatBtn = event.target.closest('[data-chat-user-id]');
-  if (chatBtn) {
-    const uid = chatBtn.dataset.chatUserId;
-    const uname = chatBtn.dataset.chatUserName;
-    loadDirectChat(uid, uname);
-    return;
-  }
-
   const ajakBtn = event.target.closest('[data-invite-user]');
   if (ajakBtn) {
     const target = ajakBtn.dataset.inviteUser;
@@ -487,67 +328,37 @@ document.addEventListener('click', event => {
     openCreate(ajakBtn);
     return;
   }
-
-  if (event.target.closest('#closeChatDrawer')) {
-    closeChat();
-    return;
-  }
-
   if (event.target.closest('#closeDetail, #closeCreateBtn')) {
     setModal();
-    return;
   }
 });
 
-if (chatSendForm) {
-  chatSendForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    const text = chatTextInput?.value?.trim();
-    if (!text || !currentChatFriendId) return;
+// --------------------------------------------------------------------------
+// Topbar Profile Pop-up Dropdown Menu (View Profile, Settings, Sign out)
+// --------------------------------------------------------------------------
+function initProfileDropdown() {
+  const btn = document.querySelector('#profileMenuBtn');
+  const menu = document.querySelector('#profileDropdown');
+  if (!btn || !menu) return;
 
-    const body = new FormData(chatSendForm);
-    if (chatTextInput) chatTextInput.value = '';
+  const setOpen = (open) => {
+    menu.hidden = !open;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
 
-    try {
-      const res = await fetch(chatUrl, {
-        method: 'POST',
-        body: body,
-        headers: { 'X-CSRFToken': getCsrfToken() },
-      });
-      if (res.ok) {
-        await pollDirectChat();
-      }
-    } catch (e) {}
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setOpen(menu.hidden);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!menu.hidden && !e.target.closest('#profileMenuWrap')) setOpen(false);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !menu.hidden) setOpen(false);
   });
 }
 
-// --------------------------------------------------------------------------
-// Client-side Auth Hydrator (for static Firebase Hosting on nongkee.web.app)
-// --------------------------------------------------------------------------
-function initClientAuth() {
-  const isStatic = window.location.hostname.includes('web.app') || window.location.hostname.includes('firebaseapp.com') || window.location.protocol === 'file:';
-  const raw = localStorage.getItem('nongkee_auth_user');
-  if (isStatic && raw) {
-    try {
-      const user = JSON.parse(raw);
-      const whoEl = document.querySelector('header .who');
-      const avEl = document.querySelector('header .me-av');
-      if (whoEl) {
-        whoEl.innerHTML = `
-          <b>${user.name || user.username}</b>
-          <button type="button" class="text-button" id="clientLogoutBtn" style="margin-left: 8px;">Sign out</button>
-        `;
-        document.querySelector('#clientLogoutBtn')?.addEventListener('click', () => {
-          localStorage.removeItem('nongkee_auth_user');
-          location.reload();
-        });
-      }
-      if (avEl) {
-        avEl.textContent = (user.name || user.username || '?')[0].toUpperCase();
-      }
-    } catch (e) {}
-  }
-}
-
-document.addEventListener('DOMContentLoaded', initClientAuth);
-initClientAuth();
+document.addEventListener('DOMContentLoaded', initProfileDropdown);
+initProfileDropdown();

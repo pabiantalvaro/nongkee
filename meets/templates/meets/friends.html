@@ -6,30 +6,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Friends & Radar · nongkee</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'meets/nongkee.css' %}">
-  <script src="{% static 'meets/nongkee.js' %}" defer></script>
+  <link rel="stylesheet" href="{% static 'meets/nongkee.css' %}?v=4">
+  <script src="{% static 'meets/nongkee.js' %}?v=4" defer></script>
 </head>
 <body>
-<div id="stage" class="stage friends-stage{% if detail %} open-detail{% endif %}" data-room-options="{% url 'meets:room_options' %}" data-chat-url="{% url 'meets:chat_messages' %}" data-page="friends">
-  <header>
-    <a href="{% url 'meets:home' %}" aria-label="nongkee home">
-      <svg class="logo" width="98" height="72" viewBox="0 0 98 72" fill="none" stroke="#2ccf72" stroke-width="3.5" stroke-linecap="round" aria-hidden="true">
-        <circle cx="49" cy="37" r="30"/><circle cx="19" cy="37" r="7"/><circle cx="79" cy="37" r="7"/>
-        <ellipse cx="49" cy="40" rx="20" ry="17"/><circle cx="41" cy="36" r="5" fill="#2ccf72"/><circle cx="57" cy="36" r="5" fill="#2ccf72"/>
-        <path d="M43 48q6 5 12 0"/><path d="M36 9q13-9 26 0"/>
-      </svg>
-      <div class="word">nongkee</div>
-    </a>
-    <div class="who">
-      {% if user.is_authenticated %}
-        <b>{{ user.get_username }}</b>
-        <form method="post" action="{% url 'meets:logout' %}">{% csrf_token %}<button type="submit" class="text-button">Sign out</button></form>
-      {% else %}
-        <a href="{% url 'meets:login' %}?next={{ request.path|urlencode }}">Sign in</a>
-      {% endif %}
-    </div>
-    <div class="av me-av" aria-hidden="true">{% if user.is_authenticated %}{{ user.get_username|first|upper }}{% endif %}</div>
-  </header>
+<div id="stage" class="stage friends-stage{% if detail %} open-detail{% endif %}" data-room-options="{% url 'meets:room_options' %}" data-page="friends">
+  {% include 'meets/header.html' %}
 
   <nav aria-label="Main navigation">
     <a class="nav-item" href="{% url 'meets:rooms_page' %}" aria-label="Kelas Kosong">
@@ -50,13 +32,19 @@
     <div class="friends-header">
       <div class="friends-title-box">
         <h1 class="friends-page-title">Friends Radar</h1>
-        <p class="friends-page-subtitle">Live status & whereabouts of your Pacil study circle</p>
+        <p class="friends-page-subtitle">Live status, rombel matching &amp; whereabouts of your Pacil study circle</p>
       </div>
       {% if authenticated %}
-        <div class="my-status-card">
-          <span class="my-status-label">Your Live Status:</span>
-          <span class="status-pill {{ my_status.badge_class }}">{{ my_status.badge }}</span>
-          <span class="my-status-desc">{{ my_status.desc }}</span>
+        <div class="friends-header-pills">
+          <div class="my-status-card">
+            <span class="my-status-label">Username:</span>
+            <strong>@{{ user.username }}</strong>
+            <button type="button" class="mini-add-link-btn" id="copyHandleBtn" data-handle="@{{ user.username }}">Salin</button>
+          </div>
+          <div class="my-status-card">
+            <span class="my-status-label">Status:</span>
+            <span class="status-pill {{ my_status.badge_class }}"><span class="status-dot-inline"></span>{{ my_status.badge }}</span>
+          </div>
         </div>
       {% endif %}
     </div>
@@ -69,28 +57,42 @@
 
     <!-- TAB 1: FRIENDS CIRCLE -->
     <section id="tabFriends" class="tab-panel on" role="tabpanel">
-      <!-- Add Friend Bar -->
       {% if authenticated %}
-        <form class="add-friend-bar" action="{% url 'meets:friends_action' %}" method="post">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="add">
-          <div class="add-friend-input-wrap">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-            <input type="text" name="username" class="add-friend-input" placeholder="Add friend by username (e.g. nonapacil, cryinfairys)..." required>
+        <div class="friends-toolbar">
+          <form class="add-friend-bar" action="{% url 'meets:friends_action' %}" method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add">
+            <div class="add-friend-input-wrap">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
+              <input type="text" name="username" class="add-friend-input" placeholder="Add friend by @username..." required>
+            </div>
+            <button type="submit" class="add-btn">+ Add Friend</button>
+          </form>
+
+          <div class="friends-filter-row">
+            <div class="add-friend-input-wrap" style="max-width: 280px; height: 40px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+              <input type="search" id="friendSearchInput" class="add-friend-input" placeholder="Cari teman, rombel, minat...">
+            </div>
+            <div class="time-row">
+              <button type="button" class="mini-pill active" data-friend-filter="all">Semua</button>
+              <button type="button" class="mini-pill" data-friend-filter="meet">Sedang di Meet</button>
+              <button type="button" class="mini-pill" data-friend-filter="class">Sedang Kuliah</button>
+              <button type="button" class="mini-pill" data-friend-filter="free">Free</button>
+            </div>
           </div>
-          <button type="submit" class="add-btn">+ Add Friend</button>
-        </form>
+        </div>
       {% else %}
         <div class="auth-notice-card">
-          <p>Sign in to add friends, track where your classmates are right now, and chat live!</p>
-          <a class="launch-btn mini" href="{% url 'meets:login' %}?next={% url 'meets:friends' %}">Sign In / Sign Up</a>
+          <p>Sign in to add friends, match rombel classes &amp; interests, and track where your classmates are right now!</p>
+          <a class="btn-primary-pill" href="{% url 'meets:login' %}?next={% url 'meets:friends' %}">Sign In / Sign Up</a>
         </div>
       {% endif %}
 
-      <!-- Pending Requests -->
+      <!-- Incoming Pending Requests -->
       {% if pending_requests %}
         <div class="pending-section">
-          <h2>Pending Friend Requests</h2>
+          <h2>Permintaan Masuk ({{ pending_requests|length }})</h2>
           <div class="pending-list">
             {% for req in pending_requests %}
               <div class="pending-card">
@@ -102,8 +104,8 @@
                 <form action="{% url 'meets:friends_action' %}" method="post" class="pending-actions">
                   {% csrf_token %}
                   <input type="hidden" name="user_id" value="{{ req.user.pk }}">
-                  <button type="submit" name="action" value="accept" class="mini-pill accept">Accept</button>
-                  <button type="submit" name="action" value="decline" class="mini-pill decline">Decline</button>
+                  <button type="submit" name="action" value="accept" class="mini-pill active">Terima</button>
+                  <button type="submit" name="action" value="decline" class="mini-pill">Tolak</button>
                 </form>
               </div>
             {% endfor %}
@@ -111,86 +113,141 @@
         </div>
       {% endif %}
 
-      <!-- Friends Radar Cards Grid -->
-      <div class="friends-grid">
+      <!-- Sent Pending Requests -->
+      {% if sent_requests %}
+        <div class="pending-section">
+          <h2>Terkirim ({{ sent_requests|length }})</h2>
+          <div class="pending-list">
+            {% for req in sent_requests %}
+              <div class="pending-card">
+                <div class="av" aria-hidden="true">{{ req.friend.username|first|upper }}</div>
+                <div class="pending-info">
+                  <strong>{{ req.friend.profile.display_name|default:req.friend.username }}</strong>
+                  <span>@{{ req.friend.username }}</span>
+                </div>
+                <form action="{% url 'meets:friends_action' %}" method="post" class="pending-actions">
+                  {% csrf_token %}
+                  <input type="hidden" name="user_id" value="{{ req.friend.pk }}">
+                  <button type="submit" name="action" value="cancel" class="mini-pill">Batalkan</button>
+                </form>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Friends Radar Cards Grid (NO Chat buttons) -->
+      <div class="friends-grid" id="friendsGrid">
         {% for item in friends %}
-          <article class="friend-card {{ item.status.badge_class }}-card">
+          <article class="friend-card {{ item.status.badge_class }}-card"
+                   data-friend-state="{{ item.status.state }}"
+                   data-friend-search="{{ item.profile.display_name|default:item.user.username|lower }} {{ item.user.username|lower }} {{ item.shared_classes|join:' '|lower }} {{ item.shared_interests|join:' '|lower }}">
             <div class="friend-top">
-              <div class="friend-identity">
-                <div class="av friend-av" aria-hidden="true">{{ item.user.username|first|upper }}</div>
+              <a class="friend-identity" href="{% url 'meets:profile_user' item.user.username %}" style="text-decoration:none;color:inherit;">
+                <div class="av friend-av" aria-hidden="true">
+                  {% if item.profile.avatar_url %}
+                    <img src="{{ item.profile.avatar_url }}" alt="{{ item.user.username }}" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">
+                  {% else %}
+                    {{ item.user.username|first|upper }}
+                  {% endif %}
+                </div>
                 <div>
                   <h2 class="friend-name">{{ item.profile.display_name|default:item.user.username }}</h2>
                   <div class="friend-meta">@{{ item.user.username }} · {{ item.profile.major|default:'Ilmu Komputer' }}</div>
                 </div>
-              </div>
+              </a>
               <span class="status-pill {{ item.status.badge_class }}">{{ item.status.badge }}</span>
             </div>
 
             <div class="friend-status-body">
               <div class="status-icon-row">
                 {% if item.status.state == 'meet' %}
-                  <span class="status-bubble-icon">📍</span>
+                  <svg class="status-lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
                   <div class="status-details">
                     <strong class="status-headline">{{ item.status.title }}</strong>
                     <span class="status-sub">{{ item.status.desc }} · {{ item.status.time }} WIB</span>
                   </div>
                 {% elif item.status.state == 'class' %}
-                  <span class="status-bubble-icon">📚</span>
+                  <svg class="status-lucide-icon amber" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>
                   <div class="status-details">
                     <strong class="status-headline">{{ item.status.title }}</strong>
                     <span class="status-sub">{{ item.status.desc }} ({{ item.status.time }})</span>
                   </div>
                 {% else %}
-                  <span class="status-bubble-icon">🟢</span>
+                  <svg class="status-lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
                   <div class="status-details">
-                    <strong class="status-headline">Free / Nongkee-ready</strong>
-                    <span class="status-sub">{{ item.profile.bio|default:'Bisa diajak ngoding / nongkrong' }}</span>
+                    <strong class="status-headline">{{ item.profile.custom_status|default:'Free / Nongkee-ready' }}</strong>
+                    <span class="status-sub">
+                      {% if item.next_class %}
+                        Kelas berikutnya: {{ item.next_class.label }} ({{ item.next_class.day }}, {{ item.next_class.time }})
+                      {% else %}
+                        {{ item.profile.bio|default:'Bisa diajak ngoding / nongkrong' }}
+                      {% endif %}
+                    </span>
                   </div>
                 {% endif %}
               </div>
             </div>
 
+            {% if item.shared_classes or item.shared_interests %}
+              <div class="blog-tags-row">
+                {% for sc in item.shared_classes|slice:':2' %}<span class="blog-tag">{{ sc }}</span>{% endfor %}
+                {% for si in item.shared_interests|slice:':2' %}<span class="blog-tag">{{ si }}</span>{% endfor %}
+              </div>
+            {% endif %}
+
             <div class="friend-actions">
-              {% if authenticated %}
-                <button type="button" class="open-chat-btn" data-chat-user-id="{{ item.user.pk }}" data-chat-user-name="{{ item.profile.display_name|default:item.user.username }}">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                  <span>Chat</span>
-                </button>
-              {% else %}
-                <a class="open-chat-btn" href="{% url 'meets:login' %}?next={% url 'meets:friends' %}">Sign in to Chat</a>
-              {% endif %}
+              <a class="open-chat-btn" href="{% url 'meets:profile_user' item.user.username %}" style="text-decoration:none;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <span>Profil</span>
+              </a>
 
               {% if item.status.state == 'meet' and item.status.meet_id %}
                 <button type="button" class="view-meet-btn" data-detail-url="{% url 'meets:detail' item.status.meet_id %}" data-meet-href="{% url 'meets:home' %}?meet={{ item.status.meet_id }}">Lihat Meet</button>
-              {% elif item.status.state == 'free' and authenticated %}
+              {% elif authenticated %}
                 <button type="button" class="ajak-btn" data-invite-user="{{ item.user.username }}">+ Ajak Nongkee</button>
+              {% endif %}
+
+              {% if authenticated %}
+                <form action="{% url 'meets:friends_action' %}" method="post" onsubmit="return confirm('Hapus @{{ item.user.username }} dari daftar teman?');">
+                  {% csrf_token %}
+                  <input type="hidden" name="user_id" value="{{ item.user.pk }}">
+                  <button type="submit" name="action" value="unfriend" class="icon-ghost-btn danger" aria-label="Unfriend" title="Hapus teman">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
+                  </button>
+                </form>
               {% endif %}
             </div>
           </article>
         {% empty %}
           <div class="empty-state">
-            <p>Belum ada teman di radar kamu. Tambahkan username temanmu di atas!</p>
+            <p>{% if authenticated %}Belum ada teman di radar kamu. Tambahkan @username temanmu di atas atau pilih dari saran di bawah!{% else %}Sign in untuk melihat teman dan radar kelas kosong.{% endif %}</p>
           </div>
         {% endfor %}
       </div>
 
-      <!-- Suggested Classmates -->
+      <!-- Smart Suggested Classmates (matched by shared classes & interests) -->
       {% if suggested %}
         <div class="suggested-section">
-          <h2>Teman Angkatan Pacil Lainnya</h2>
+          <h2>Saran Teman (Se-rombel &amp; Minat Sama)</h2>
           <div class="suggested-row">
-            {% for u in suggested %}
+            {% for s in suggested %}
               <div class="suggested-chip">
-                <div class="av mini-av" aria-hidden="true">{{ u.username|first|upper }}</div>
-                <div class="suggested-text">
-                  <strong>{{ u.profile.display_name|default:u.username }}</strong>
-                  <span>@{{ u.username }}</span>
-                </div>
+                <a href="{% url 'meets:profile_user' s.user.username %}" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;">
+                  <div class="av mini-av" aria-hidden="true">{{ s.user.username|first|upper }}</div>
+                  <div class="suggested-text">
+                    <strong>{{ s.profile.display_name|default:s.user.username }}</strong>
+                    <span>
+                      @{{ s.user.username }}
+                      {% if s.shared_classes %} · {{ s.shared_classes|length }} rombel sama{% elif s.shared_interests %} · {{ s.shared_interests|length }} minat sama{% endif %}
+                    </span>
+                  </div>
+                </a>
                 {% if authenticated %}
                   <form action="{% url 'meets:friends_action' %}" method="post">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="add">
-                    <input type="hidden" name="user_id" value="{{ u.pk }}">
+                    <input type="hidden" name="user_id" value="{{ s.user.pk }}">
                     <button type="submit" class="mini-add-btn">+ Add</button>
                   </form>
                 {% endif %}
@@ -212,59 +269,19 @@
             </div>
             <div class="t">{{ item.meet.title }}</div>
             <div class="o">opened by: {{ item.meet.host.get_username }}</div>
-            <div class="tags"><span class="tag">{{ item.meet.get_topic_display }}</span><span class="tag room-tag">📍 {{ item.meet.room }}</span></div>
+            <div class="tags"><span class="tag">{{ item.meet.get_topic_display }}</span><span class="tag room-tag">{{ item.meet.room }}</span></div>
           </a>
         {% empty %}
           <div class="empty-state">
             <p>You haven't hosted or joined any meets yet.</p>
-            <a href="{% url 'meets:home' %}" class="launch-btn mini">Browse Open Meets</a>
+            <a href="{% url 'meets:home' %}" class="btn-primary-pill">Browse Open Meets</a>
           </div>
         {% endfor %}
       </div>
     </section>
   </main>
 
-  <!-- Live Direct Chat Drawer -->
-  <aside id="chatDrawer" class="chat-drawer" role="dialog" aria-modal="true" aria-labelledby="chatDrawerTitle" hidden>
-    <div class="chat-drawer-header">
-      <div class="chat-peer-info">
-        <div class="av chat-peer-av" id="chatPeerAv">?</div>
-        <div>
-          <h2 id="chatDrawerTitle" class="chat-peer-name">Chat</h2>
-          <span class="chat-peer-status" id="chatPeerStatus">Online</span>
-        </div>
-      </div>
-      <button type="button" class="close-btn" id="closeChatDrawer" aria-label="Close chat">×</button>
-    </div>
-
-    <div class="chat-messages-container" id="chatMessagesBox" aria-live="polite">
-      <div class="chat-empty-msg">No messages yet. Say hello!</div>
-    </div>
-
-    <form id="chatSendForm" class="chat-input-bar">
-      {% csrf_token %}
-      <input type="hidden" name="recipient_id" id="chatRecipientId" value="">
-      <input type="text" name="text" id="chatTextInput" class="chat-input-txt" placeholder="Type a message (press Enter)..." required autocomplete="off">
-      <button type="submit" class="chat-send-btn" aria-label="Send message">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
-      </button>
-    </form>
-  </aside>
-
   {% include 'meets/modals.html' %}
 </div>
-{% if user.is_authenticated %}
-<script>
-  try {
-    localStorage.setItem('nongkee_saved_profile', JSON.stringify({
-      email: "{{ user.email|default:user.username }}",
-      name: "{{ user.profile.display_name|default:user.username }}",
-      avatar: "{{ user.profile.avatar_url|default:'' }}",
-      username: "{{ user.username }}",
-      updatedAt: new Date().toISOString()
-    }));
-  } catch (e) {}
-</script>
-{% endif %}
 </body>
 </html>

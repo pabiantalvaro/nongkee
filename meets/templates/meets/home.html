@@ -6,30 +6,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% if page == 'mine' %}My Meets{% elif page == 'rooms_page' %}Kelas Kosong{% else %}Open Meets{% endif %} · nongkee</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'meets/nongkee.css' %}">
-  <script src="{% static 'meets/nongkee.js' %}" defer></script>
+  <link rel="stylesheet" href="{% static 'meets/nongkee.css' %}?v=4">
+  <script src="{% static 'meets/nongkee.js' %}?v=4" defer></script>
 </head>
 <body>
-<div id="stage" class="stage{% if page == 'rooms_page' %} show-rooms{% endif %}{% if detail %} open-detail{% endif %}" data-room-options="{% url 'meets:room_options' %}" data-chat-url="{% url 'meets:chat_messages' %}" data-page="{{ page }}">
-  <header>
-    <a href="{% url 'meets:home' %}" aria-label="nongkee home">
-      <svg class="logo" width="98" height="72" viewBox="0 0 98 72" fill="none" stroke="#2ccf72" stroke-width="3.5" stroke-linecap="round" aria-hidden="true">
-        <circle cx="49" cy="37" r="30"/><circle cx="19" cy="37" r="7"/><circle cx="79" cy="37" r="7"/>
-        <ellipse cx="49" cy="40" rx="20" ry="17"/><circle cx="41" cy="36" r="5" fill="#2ccf72"/><circle cx="57" cy="36" r="5" fill="#2ccf72"/>
-        <path d="M43 48q6 5 12 0"/><path d="M36 9q13-9 26 0"/>
-      </svg>
-      <div class="word">nongkee</div>
-    </a>
-    <div class="who">
-      {% if user.is_authenticated %}
-        <b>{{ user.get_username }}</b>
-        <form method="post" action="{% url 'meets:logout' %}">{% csrf_token %}<button type="submit" class="text-button">Sign out</button></form>
-      {% else %}
-        <a href="{% url 'meets:login' %}?next={{ request.path|urlencode }}">Sign in</a>
-      {% endif %}
-    </div>
-    <div class="av me-av" aria-hidden="true">{% if user.is_authenticated %}{{ user.get_username|first|upper }}{% endif %}</div>
-  </header>
+<div id="stage" class="stage{% if page == 'rooms_page' %} show-rooms{% endif %}{% if detail %} open-detail{% endif %}" data-room-options="{% url 'meets:room_options' %}" data-page="{{ page }}">
+  {% include 'meets/header.html' %}
 
   <nav aria-label="Main navigation">
     <a class="nav-item{% if page == 'rooms_page' %} on{% endif %}" href="{% url 'meets:rooms_page' %}" aria-label="Kelas Kosong"{% if page == 'rooms_page' %} aria-current="page"{% endif %}>
@@ -48,18 +30,32 @@
 
   {% if page == 'rooms_page' %}
     <main id="roomsView">
-      <h1 class="view-title">Katalog Kelas Kosong</h1>
+      <div class="view-head">
+        <h1 class="view-title">Katalog Kelas Kosong</h1>
+        <p class="view-subtitle">Real-time classroom availability synced with Fasilkom UI academic timetable</p>
+      </div>
       <div class="room-view-controls" id="directoryFilters">{% include 'meets/room_filters.html' %}</div>
       <div id="roomsGrid" aria-live="polite"></div>
     </main>
   {% else %}
     <main id="meetsView">
-      <h1 class="view-title">{% if page == 'mine' %}My Meets{% else %}Open Meets{% endif %}</h1>
+      <div class="view-head">
+        <h1 class="view-title">{% if page == 'mine' %}My Meets{% else %}Open Meets{% endif %}</h1>
+        <p class="view-subtitle">Discover active study sessions &amp; casual hangouts across Fasilkom UI classrooms</p>
+      </div>
       <div id="grid">
         {% if user.is_authenticated %}
-          <button type="button" class="card create" id="openCreateCard" aria-label="Start a Meet"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="20"/><path d="M23 14v18M14 23h18"/></svg></button>
+          <button type="button" class="card create" id="openCreateCard" aria-label="Start a Meet">
+            <svg viewBox="0 0 46 46" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="23" cy="23" r="20"/><path d="M23 14v18M14 23h18"/></svg>
+            <span class="create-card-title">Start a Meet</span>
+            <span class="create-card-sub">Pick an empty Pacil classroom</span>
+          </button>
         {% else %}
-          <a class="card create" href="{% url 'meets:login' %}?next={{ request.path|urlencode }}" aria-label="Sign in to start a meet"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="20"/><path d="M23 14v18M14 23h18"/></svg></a>
+          <a class="card create" href="{% url 'meets:login' %}?next={{ request.path|urlencode }}" aria-label="Sign in to start a meet">
+            <svg viewBox="0 0 46 46" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="23" cy="23" r="20"/><path d="M23 14v18M14 23h18"/></svg>
+            <span class="create-card-title">Start a Meet</span>
+            <span class="create-card-sub">Pick an empty Pacil classroom</span>
+          </a>
         {% endif %}
         {% for item in meet_list %}
           <a class="card{% if item.is_host or item.member.status == 'joined' %} mine{% endif %}" href="?meet={{ item.meet.pk }}" data-detail-url="{% url 'meets:detail' item.meet.pk %}">
@@ -69,7 +65,7 @@
             </div>
             <div class="t">{{ item.meet.title }}</div>
             <div class="o">opened by: {{ item.meet.host.get_username }}</div>
-            <div class="tags"><span class="tag">{{ item.meet.get_topic_display }}</span><span class="tag room-tag">📍 {{ item.meet.room }}</span></div>
+            <div class="tags"><span class="tag">{{ item.meet.get_topic_display }}</span><span class="tag room-tag">{{ item.meet.room }}</span></div>
           </a>
         {% empty %}
           <p class="empty-meets">{% if page == 'home' %}No open meets yet.{% elif user.is_authenticated %}You haven’t hosted, joined, or requested a meet yet.{% else %}Sign in to see your meets.{% endif %}</p>

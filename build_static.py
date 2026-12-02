@@ -18,6 +18,7 @@ def build():
         ('/', 'index.html'),
         ('/friends/', 'friends/index.html'),
         ('/rooms/', 'rooms/index.html'),
+        ('/profile/', 'profile/index.html'),
         ('/login/', 'login/index.html'),
         ('/signup/', 'signup/index.html'),
     ]

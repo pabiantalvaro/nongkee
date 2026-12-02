@@ -118,7 +118,8 @@ def get_user_status(user, target_time=None):
     if profile and profile.enrolled_classes:
         classes = timetable()['classes']
         for entry in classes:
-            if entry['class_name'] in profile.enrolled_classes and entry['day'] == day_label:
+            full_label = f"{entry['course_name']} · {entry['class_name']}"
+            if (entry['class_name'] in profile.enrolled_classes or full_label in profile.enrolled_classes) and entry['day'] == day_label:
                 if entry['start_time'] <= now_time_str <= entry['end_time']:
                     return {
                         'state': 'class',
@@ -142,3 +143,43 @@ def get_user_status(user, target_time=None):
         'desc': 'Bisa diajak nongkee / belajar',
         'meet_id': None,
     }
+
+
+@cache
+def class_catalogue():
+    classes = {}
+    for row in timetable()['classes']:
+        label = f"{row['course_name']} · {row['class_name']}"
+        classes.setdefault(label, []).append(row)
+    return dict(sorted(classes.items()))
+
+
+def next_class(enrolled_classes):
+    if not enrolled_classes:
+        return None
+    now = timezone.localtime()
+    upcoming = []
+    cat = class_catalogue()
+    for label in enrolled_classes:
+        rows = cat.get(label)
+        if not rows:
+            # Support legacy bare class_name entries
+            rows = [r for r in timetable()['classes'] if r['class_name'] == label]
+        for row in rows:
+            if row['day'] not in DAYS:
+                continue
+            days = (DAYS.index(row['day']) - now.weekday()) % 7
+            if days == 0 and row['start_time'] <= now.strftime('%H:%M'):
+                days = 7
+            display_label = f"{row['course_name']} · {row['class_name']}"
+            upcoming.append((days, row['start_time'], display_label, row['room'], row['day']))
+    if upcoming:
+        days, start, label, room, day_name = min(upcoming)
+        return {
+            'label': label,
+            'day': day_name,
+            'date': (now.date() + timedelta(days=days)).isoformat(),
+            'time': start,
+            'room': room,
+        }
+    return None
