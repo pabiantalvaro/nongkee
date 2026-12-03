@@ -154,3 +154,27 @@ class AccountFlows(TestCase):
         self.web.post("/friends/", {"action": "unfriend", "id": person["id"]})
         self.assertEqual(self.native.get("/friends/").json()["people"], [])
         self.assertEqual(self.native.post("/friends/", {"action": "unfriend", "id": person["id"]}).status_code, 400)
+
+
+class FreeUntil(TestCase):
+    def test_free_room_shows_next_class_start(self):
+        from datetime import date
+
+        from .timetable import room_keys, room_options, scheduled_classes, timetable
+
+        tuesday = date(2026, 12, 8)
+        busy_morning = scheduled_classes(tuesday, '08:00-10:00')
+        # A room free 08:00-10:00 whose first later class on Selasa starts at 10:00.
+        name = next(entry['room'] for entry in timetable()['classes']
+                    if entry['day'] == 'Selasa' and entry['start_time'] == '10:00'
+                    and entry['room'] in timetable()['academic']
+                    and not any(key in busy_morning for key in room_keys(entry['room'])))
+        room = {room['name']: room for room in room_options(tuesday, '08:00-10:00', '')}[name]
+        self.assertFalse(room['busy'])
+        self.assertEqual(room['free_until'], '10:00')
+        page = self.client.get('/rooms/options/', {'date': tuesday.isoformat(), 'window': '08:00-10:00', 'building': ''})
+        self.assertContains(page, 'Kosong sampai 10:00')
+
+        late = {room['name']: room for room in room_options(tuesday, '15:00-17:00', '')}
+        self.assertTrue(all(room['free_until'] >= '17:00' or not room['free_until']
+                            for room in late.values() if not room['busy']))

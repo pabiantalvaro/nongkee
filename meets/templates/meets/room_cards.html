@@ -4,7 +4,7 @@
   {% for room in rooms %}
     <button type="button" class="room-item{% if room.busy %} occupied{% endif %}" data-room="{{ room.name }}" aria-pressed="false"{% if room.busy or not can_start %} disabled{% endif %}>
       <span class="room-item-top"><span class="room-item-name">{{ room.name }}</span><span class="room-badge {% if room.busy %}busy{% else %}free{% endif %}">{% if room.busy %}Terpakai{% elif room.casual %}Spot Santai{% else %}Kosong{% endif %}</span></span>
-      <span class="room-item-sub">{% if room.class %}Kelas: {{ room.class.course_name }}{% elif room.meet %}Meet: {{ room.meet }}{% elif not room.casual %}Tersedia pada {{ window }}{% endif %}</span>
+      <span class="room-item-sub">{% if room.class %}Kelas: {{ room.class.course_name }}{% elif room.meet %}Meet: {{ room.meet }}{% elif not room.casual %}Tersedia pada {{ window }} · {% if room.free_until %}kosong sampai {{ room.free_until }}{% else %}kosong sampai akhir hari{% endif %}{% endif %}</span>
     </button>
   {% empty %}<p class="room-message">Tidak ada ruangan di area ini.</p>{% endfor %}
 {% else %}
@@ -21,7 +21,8 @@
             <div class="dir-busy-course">Meet: {{ room.meet }}</div>
             <div class="dir-busy-time">{{ window }}</div>
           {% else %}
-            <div class="dir-free-msg">Kosong menurut jadwal</div>
+            <div class="dir-free-msg">{% if room.free_until %}Kosong sampai {{ room.free_until }}{% else %}Kosong sampai akhir hari{% endif %}</div>
+            <div class="dir-busy-time">Menurut jadwal kuliah dan reservasi Nongkee</div>
           {% endif %}
         </div>
       </div>
