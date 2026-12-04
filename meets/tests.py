@@ -196,3 +196,46 @@ class FreeUntil(TestCase):
         self.assertContains(page, f'<strong>{free}</strong> dari {len(rooms)} ruang kosong')
         self.assertContains(page, 'data-name="a6.10 (ged baru)"')
         self.assertContains(self.client.get('/rooms/'), 'id="room-search"')
+
+
+SIAK_SAMPLE = """<html><body><table><thead><tr><th colspan="6">Kode Mata Kuliah</th></tr>
+<tr><th>No</th><th>Nama Kelas</th><th>Bahasa</th><th>Periode</th><th>Jadwal</th><th>Dosen</th></tr></thead><tbody>
+<tr><td colspan="6" class="bg-background pa-3"><span><strong>CSGE602012</strong> - Aljabar Linier (3 SKS, Term 3); Kurikulum X</span></td></tr>
+<tr><td>1</td><td>Kelas <a href="#">Alin A</a></td><td>Indonesia</td><td><ul><li>24/08/2026 - 18/12/2026</li></ul></td>
+<td><ul><li>Selasa, 10:00-11:40 (A6.10 (Ged Baru))</li><li>Kamis, 9.00-9.50 (A6.10 (Ged Baru))</li><li>Minggu, 10:00-11:00 (A6.10 (Ged Baru))</li></ul></td>
+<td><ol><li>Dosen Satu</li><li> Dosen Dua</li></ol></td></tr>
+</tbody></table></body></html>"""
+
+
+class SiakImport(TestCase):
+    def test_parse_siak_page(self):
+        from .siak import build_timetable, parse_siak
+
+        classes, problems = parse_siak(SIAK_SAMPLE)
+        self.assertEqual(classes[0], {'day': 'Selasa', 'start_time': '10:00', 'end_time': '11:40',
+                                      'room': 'A6.10 (Ged Baru)', 'course_name': 'Aljabar Linier',
+                                      'class_name': 'Alin A', 'lecturers': ['Dosen Satu', 'Dosen Dua']})
+        self.assertEqual((classes[1]['start_time'], classes[1]['end_time']), ('09:00', '09:50'))  # "9.00" -> "09:00"
+        self.assertEqual(len(problems), 1)  # Minggu is not a campus day
+        data, _ = build_timetable([SIAK_SAMPLE, SIAK_SAMPLE], ['Kantin'])
+        self.assertEqual(len(data['classes']), 2)  # duplicates across files are merged
+        self.assertEqual(data['academic'], ['A6.10 (Ged Baru)'])
+        self.assertEqual(data['casual'], ['Kantin'])
+
+    def test_command_dry_run_does_not_write(self):
+        import tempfile
+        from io import StringIO
+        from pathlib import Path
+
+        from django.core.management import call_command
+
+        from .timetable import TIMETABLE
+
+        before = TIMETABLE.read_bytes()
+        with tempfile.TemporaryDirectory() as folder:
+            page = Path(folder) / 'jadwal.htm'
+            page.write_text(SIAK_SAMPLE, encoding='utf-8')
+            out = StringIO()
+            call_command('import_siak', str(page), '--dry-run', stdout=out, stderr=StringIO())
+        self.assertIn('2 jadwal kelas di 1 ruang', out.getvalue())
+        self.assertEqual(TIMETABLE.read_bytes(), before)
