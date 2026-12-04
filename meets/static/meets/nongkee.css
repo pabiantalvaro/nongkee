@@ -676,3 +676,23 @@ nav{position:fixed;top:auto;bottom:10px;left:50%;transform:translateX(-50%);widt
 #roomsGrid [data-name][hidden]{display:none}
 #room-search{min-width:260px}
 .dir-free-note{color:var(--muted);font-size:13px;margin-top:4px}
+/* Jadwal harian per ruang */
+.room-day{margin-top:14px;font-size:13px}
+.room-day summary{cursor:pointer;font-weight:600;color:var(--green-dark);width:max-content}
+.room-day summary:focus-visible{outline:2px solid var(--green);outline-offset:2px;border-radius:4px}
+.day-track{position:relative;height:16px;margin:12px 0 4px;border-radius:8px;background:#eef3ec;overflow:hidden}
+.day-seg{position:absolute;top:0;bottom:0}
+.day-seg.seg-free{background:#cdeed9}
+.day-seg.seg-class{background:#f3a3a3}
+.day-seg.seg-meet{background:#f5c46b}
+.day-window{position:absolute;top:0;bottom:0;border:2px solid #1f2d22;border-radius:4px;box-sizing:border-box}
+.day-hours{position:relative;height:16px;color:var(--muted);font-size:11px}
+.day-hours span{position:absolute;transform:translateX(-50%)}
+.day-hours span:first-child{transform:none}
+.day-hours span:last-child{transform:translateX(-100%)}
+.day-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}
+.day-list li{padding-left:12px;border-left:4px solid #cdeed9;line-height:1.35}
+.day-list li.seg-class{border-color:#f3a3a3}
+.day-list li.seg-meet{border-color:#f5c46b}
+.day-list li.seg-free{color:#25683f}
+.day-time{font-weight:600;font-variant-numeric:tabular-nums}
