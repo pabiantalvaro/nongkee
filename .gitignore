@@ -229,3 +229,9 @@ db.sqlite3
 
 /staticfiles/
 *firebase-adminsdk*.json
+
+# Halaman SIAK yang disimpan untuk import_siak (bisa memuat data akun)
+jadwal*.htm
+jadwal*.html
+Jadwal*.htm
+Jadwal*.html

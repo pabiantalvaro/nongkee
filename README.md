@@ -18,9 +18,23 @@ Buka [Nongkee lokal](http://127.0.0.1:8000/). Jalankan pengujian dengan `python 
 ## Alur pengguna
 
 - **Open Meets** menampilkan pertemuan yang masih berlangsung atau akan datang. Pilih kartu tambah untuk menentukan judul, topik, aturan bergabung, waktu, dan ruang. Dari kartu detail, peserta bisa bergabung atau mengirim permintaan. Host dapat menerima permintaan atau membatalkan meet.
-- **Kelas Kosong** menampilkan ketersediaan berdasarkan hari, jam WIB, gedung, jadwal di `meets/data/timetable.json`, dan reservasi Nongkee. Jadwal berasal dari contoh HTML dan perlu diperbarui saat jadwal kuliah berubah.
+- **Kelas Kosong** menampilkan ketersediaan berdasarkan hari, jam WIB, gedung, jadwal di `meets/data/timetable.json`, dan reservasi Nongkee. Jadwal diimpor dari SIAK (lihat **Memperbarui jadwal dari SIAK**) dan perlu diperbarui setiap semester.
 - **Friends** memakai username unik (@username). Kartu teman menampilkan rombel dan minat bersama. Penerima menekan **Terima** agar kedua akun tampil sebagai teman.
 - Pilih **Sign in → Create account** untuk mendaftar dengan email, nama tampilan, dan kata sandi. Buka **Profil** di kanan atas untuk mengubah username, nama, foto, rombel, dan minat. Kelas berikutnya dihitung dari jadwal mingguan dalam WIB. Untuk akun lama berbasis username, administrator perlu mengisi email unik dari pemilik akun melalui Django admin agar data meet dan pertemanannya tetap terhubung.
+
+## Memperbarui jadwal dari SIAK
+
+1. Login ke SIAK, buka **Jadwal Kuliah Keseluruhan**, pilih satu program studi, lalu simpan halamannya dengan **Ctrl+S → Webpage, HTML only**. Ulangi untuk setiap program studi (misalnya IK, SI, KKI, AI, IK S2).
+2. Cek dulu tanpa mengubah apa pun:
+
+   ```powershell
+   .\.venv\Scripts\python.exe manage.py import_siak --dry-run "$HOME\Downloads\JadwalIK.htm" "$HOME\Downloads\jadwalSI.htm"
+   ```
+
+   Perintah ini menampilkan jumlah jadwal, ruang baru, ruang yang hilang, dan baris yang tidak terbaca.
+3. Jalankan lagi tanpa `--dry-run` untuk menulis `meets/data/timetable.json`, lalu restart server.
+
+Impor **mengganti** daftar ruang akademik dan jadwal kelas dengan isi file SIAK. Ruang santai (`casual`) tetap. Jadwal yang sama dari beberapa file hanya disimpan sekali. Jangan commit file `.htm` dari SIAK karena bisa memuat data akun; pola `jadwal*.htm` sudah ada di `.gitignore`.
 
 ## Verifikasi mahasiswa UI
 
@@ -64,3 +78,4 @@ Jika host menyediakan Application Default Credentials, gunakan `docker compose u
 - **Cari ruang**: Kolom pencarian (`#room-search`) di halaman Kelas Kosong menyaring kartu ruang berdasarkan nama, dan tetap berlaku saat hari, jam, atau gedung diganti ([`meets/templates/meets/home.html`](meets/templates/meets/home.html), [`meets/static/meets/nongkee.js`](meets/static/meets/nongkee.js)).
 - **Ringkasan & urutan**: Di atas daftar tampil jumlah ruang kosong ("22 dari 30 ruang kosong pada 08:00 - 10:00"). Ruang kosong diurutkan dari yang paling lama kosong, lalu ruang terpakai di bawah ([`meets/views.py`](meets/views.py), `room_options` di [`meets/timetable.py`](meets/timetable.py)).
 - **Pengujian**: Menambahkan uji `FreeUntil` (jam kosong, urutan, ringkasan, dan kolom pencarian) di [`meets/tests.py`](meets/tests.py).
+- **Impor jadwal SIAK**: Perintah `manage.py import_siak` ([`meets/management/commands/import_siak.py`](meets/management/commands/import_siak.py), parser di [`meets/siak.py`](meets/siak.py)) mengubah halaman SIAK Jadwal Kuliah Keseluruhan menjadi `timetable.json`. Jadwal semester Gasal 2026/2027 (24/08–18/12/2026) dari prodi IK, SI, KKI, AI, dan IK S2 sudah diimpor: 422 jadwal di 41 ruang. Diuji oleh `SiakImport` di [`meets/tests.py`](meets/tests.py).
