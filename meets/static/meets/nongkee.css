@@ -671,3 +671,8 @@ nav{position:fixed;top:auto;bottom:10px;left:50%;transform:translateX(-50%);widt
 .profile-layout{grid-template-columns:1fr}.identity-cover{padding:22px}.portrait{width:64px;height:64px}.discover-tools{flex-wrap:wrap;gap:10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
 .profile-summary{display:grid;gap:8px;margin:16px 0}.profile-summary div{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px}.profile-summary b{margin-right:4px}.profile-summary span{border-radius:20px;padding:4px 10px;border:1px solid #c7dbc2;background:#eff7e9}
+.room-summary{grid-column:1/-1;margin:0;color:var(--olive);font-size:14px}
+.room-summary strong{color:#25683f;font-size:16px}
+#roomsGrid [data-name][hidden]{display:none}
+#room-search{min-width:260px}
+.dir-free-note{color:var(--muted);font-size:13px;margin-top:4px}

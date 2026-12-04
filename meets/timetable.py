@@ -61,10 +61,33 @@ def scheduled_classes(date, window):
     }
 
 
+def next_uses(date, window):
+    """Earliest later start (HH:MM) on the same day for each room key, from classes and Nongkee meets."""
+    end = window.split('-')[1]
+    day = DAYS[date.weekday()]
+    starts = {}
+    later = [
+        (entry['start_time'], key)
+        for entry in timetable()['classes']
+        if entry['day'] == day and entry['start_time'] >= end
+        for key in room_keys(entry['room'])
+    ]
+    later += [
+        (meet_window.split('-')[0], key)
+        for key, meet_window in RoomUse.objects.filter(date=date).values_list('room_key', 'window')
+        if meet_window.split('-')[0] >= end
+    ]
+    for start, key in later:
+        if key not in starts or start < starts[key]:
+            starts[key] = start
+    return starts
+
+
 def room_options(date, window, building, include_casual=False):
     data = timetable()
     classes = scheduled_classes(date, window)
     meet_rooms = dict(RoomUse.objects.filter(date=date, window=window).values_list('room_key', 'meet__title'))
+    upcoming = next_uses(date, window)
     rooms = []
     for name in data['academic']:
         normalized = name.lower().replace('.', '')
@@ -78,7 +101,13 @@ def room_options(date, window, building, include_casual=False):
             keys = room_keys(name)
             entry = next((classes[key] for key in keys if key in classes), None)
             meet_title = next((meet_rooms[key] for key in keys if key in meet_rooms), '')
-            rooms.append({'name': name, 'class': entry, 'meet': meet_title, 'busy': bool(entry or meet_title)})
+            busy = bool(entry or meet_title)
+            free_until = '' if busy else min((upcoming[key] for key in keys if key in upcoming), default='')
+            rooms.append({'name': name, 'class': entry, 'meet': meet_title, 'busy': busy, 'free_until': free_until})
     if include_casual and building in ('', 'casual'):
         rooms.extend({'name': name, 'casual': True, 'busy': False} for name in data['casual'])
-    return sorted(rooms, key=lambda room: (room['busy'], room['name'].casefold()))
+    # Free rooms first, the longest-free ones on top ('' means free until the end of the day), then by name.
+    rooms.sort(key=lambda room: room['name'].casefold())
+    rooms.sort(key=lambda room: room.get('free_until') or '99:99', reverse=True)
+    rooms.sort(key=lambda room: room['busy'])
+    return rooms

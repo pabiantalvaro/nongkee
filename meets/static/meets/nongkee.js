@@ -105,6 +105,18 @@ if (directory) {
     const button = event.target.closest('[data-room-book]');
     if (button) openCreate(button, filters.read(), button.dataset.roomBook);
   });
+
+  // Search rooms by name; reapplied whenever the grid is reloaded for another day, time or area.
+  const search = document.querySelector('#room-search');
+  const noResults = document.querySelector('#room-no-results');
+  const applySearch = () => {
+    const query = search.value.trim().toLowerCase();
+    const cards = [...grid.querySelectorAll('[data-name]')];
+    cards.forEach(card => { card.hidden = Boolean(query) && !card.dataset.name.includes(query); });
+    noResults.hidden = !query || !cards.length || cards.some(card => !card.hidden);
+  };
+  search.addEventListener('input', applySearch);
+  new MutationObserver(applySearch).observe(grid, { childList: true });
 }
 
 if (createForm) {
