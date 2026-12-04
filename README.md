@@ -61,4 +61,6 @@ Jika host menyediakan Application Default Credentials, gunakan `docker compose u
 
 ### Pembaruan Kelas Kosong (`meets`)
 - **Kosong sampai jam**: Ruang yang kosong kini menampilkan sampai jam berapa ruang itu tetap kosong pada hari yang sama ("Kosong sampai 10:00" atau "Kosong sampai akhir hari"), dihitung dari kelas berikutnya di `timetable.json` dan reservasi Nongkee berikutnya (`next_uses` di [`meets/timetable.py`](meets/timetable.py)). Info ini tampil di katalog Kelas Kosong dan di pemilih ruang saat membuat meet ([`meets/templates/meets/room_cards.html`](meets/templates/meets/room_cards.html)).
-- **Pengujian**: Menambahkan uji `FreeUntil` di [`meets/tests.py`](meets/tests.py).
+- **Cari ruang**: Kolom pencarian (`#room-search`) di halaman Kelas Kosong menyaring kartu ruang berdasarkan nama, dan tetap berlaku saat hari, jam, atau gedung diganti ([`meets/templates/meets/home.html`](meets/templates/meets/home.html), [`meets/static/meets/nongkee.js`](meets/static/meets/nongkee.js)).
+- **Ringkasan & urutan**: Di atas daftar tampil jumlah ruang kosong ("22 dari 30 ruang kosong pada 08:00 - 10:00"). Ruang kosong diurutkan dari yang paling lama kosong, lalu ruang terpakai di bawah ([`meets/views.py`](meets/views.py), `room_options` di [`meets/timetable.py`](meets/timetable.py)).
+- **Pengujian**: Menambahkan uji `FreeUntil` (jam kosong, urutan, ringkasan, dan kolom pencarian) di [`meets/tests.py`](meets/tests.py).

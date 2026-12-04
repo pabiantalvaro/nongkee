@@ -178,3 +178,21 @@ class FreeUntil(TestCase):
         late = {room['name']: room for room in room_options(tuesday, '15:00-17:00', '')}
         self.assertTrue(all(room['free_until'] >= '17:00' or not room['free_until']
                             for room in late.values() if not room['busy']))
+
+    def test_free_rooms_sorted_longest_first_with_summary(self):
+        from datetime import date
+
+        from .timetable import room_options
+
+        tuesday = date(2026, 12, 8)
+        rooms = room_options(tuesday, '08:00-10:00', '')
+        busy = [room['busy'] for room in rooms]
+        self.assertEqual(busy, sorted(busy))  # all free rooms before busy ones
+        ends = [room['free_until'] or '99:99' for room in rooms if not room['busy']]
+        self.assertEqual(ends, sorted(ends, reverse=True))  # longest free first
+
+        page = self.client.get('/rooms/options/', {'date': tuesday.isoformat(), 'window': '08:00-10:00', 'building': ''})
+        free = sum(not room['busy'] for room in rooms)
+        self.assertContains(page, f'<strong>{free}</strong> dari {len(rooms)} ruang kosong')
+        self.assertContains(page, 'data-name="a6.10 (ged baru)"')
+        self.assertContains(self.client.get('/rooms/'), 'id="room-search"')

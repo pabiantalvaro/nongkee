@@ -51,7 +51,8 @@
     <main id="roomsView">
       <h1 class="view-title">Katalog Kelas Kosong</h1>
       <div class="room-view-controls" id="directoryFilters">{% include 'meets/room_filters.html' %}</div>
-      <label class="availability"><input type="checkbox" id="only-free"> Hanya ruang kosong</label>
+      <div class="discover-tools availability"><input type="search" id="room-search" placeholder="Cari ruang, mis. A6.10 atau Lab…" aria-label="Cari ruang"><label><input type="checkbox" id="only-free"> Hanya ruang kosong</label></div>
+      <p id="room-no-results" class="notice" hidden>Tidak ada ruang yang cocok dengan pencarian.</p>
       <div id="roomsGrid" aria-live="polite"></div>
     </main>
   {% elif page == 'friends' %}

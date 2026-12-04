@@ -8,8 +8,9 @@
     </button>
   {% empty %}<p class="room-message">Tidak ada ruangan di area ini.</p>{% endfor %}
 {% else %}
+  {% if rooms %}<p class="room-summary"><strong>{{ free_count }}</strong> dari {{ rooms|length }} ruang kosong pada {{ window }}{% if free_count %} · yang paling lama kosong ditampilkan di atas{% endif %}</p>{% endif %}
   {% for room in rooms %}
-    <article class="room-dir-card {% if room.busy %}busy{% else %}free{% endif %}">
+    <article class="room-dir-card {% if room.busy %}busy{% else %}free{% endif %}" data-name="{{ room.name|lower }}">
       <div>
         <div class="dir-room-header"><h2 class="dir-room-title">{{ room.name }}</h2><span class="dir-badge {% if room.busy %}busy{% else %}free{% endif %}">{% if room.busy %}Terpakai{% else %}Kosong{% endif %}</span></div>
         <div class="dir-body">
@@ -22,7 +23,7 @@
             <div class="dir-busy-time">{{ window }}</div>
           {% else %}
             <div class="dir-free-msg">{% if room.free_until %}Kosong sampai {{ room.free_until }}{% else %}Kosong sampai akhir hari{% endif %}</div>
-            <div class="dir-busy-time">Menurut jadwal kuliah dan reservasi Nongkee</div>
+            <div class="dir-free-note">Menurut jadwal kuliah dan reservasi Nongkee</div>
           {% endif %}
         </div>
       </div>

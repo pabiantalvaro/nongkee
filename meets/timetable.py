@@ -106,4 +106,8 @@ def room_options(date, window, building, include_casual=False):
             rooms.append({'name': name, 'class': entry, 'meet': meet_title, 'busy': busy, 'free_until': free_until})
     if include_casual and building in ('', 'casual'):
         rooms.extend({'name': name, 'casual': True, 'busy': False} for name in data['casual'])
-    return sorted(rooms, key=lambda room: (room['busy'], room['name'].casefold()))
+    # Free rooms first, the longest-free ones on top ('' means free until the end of the day), then by name.
+    rooms.sort(key=lambda room: room['name'].casefold())
+    rooms.sort(key=lambda room: room.get('free_until') or '99:99', reverse=True)
+    rooms.sort(key=lambda room: room['busy'])
+    return rooms

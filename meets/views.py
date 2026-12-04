@@ -106,6 +106,7 @@ def rooms(request):
         'picker': picker,
         'rooms': options,
         'available': sum(not room['busy'] for room in options) if can_start else 0,
+        'free_count': sum(not room['busy'] for room in options),
         'window': Meet.Window(window).label,
         'can_start': can_start,
     })
