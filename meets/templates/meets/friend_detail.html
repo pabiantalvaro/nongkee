@@ -64,6 +64,7 @@
               <dt>GitHub</dt>
               <dd>
                 <a href="https://github.com/{{ friend_detail.contact.github_handle }}" target="_blank" rel="noopener noreferrer">{{ friend_detail.contact.github_handle }}</a>
+                <button type="button" class="mini-pill" data-copy-text="{{ friend_detail.contact.github_handle }}">Salin</button>
               </dd>
             </div>
           {% endif %}
@@ -72,6 +73,7 @@
               <dt>Website / LinkedIn</dt>
               <dd>
                 <a href="{{ friend_detail.contact.website_url }}" target="_blank" rel="noopener noreferrer">{{ friend_detail.contact.website_url }}</a>
+                <button type="button" class="mini-pill" data-copy-text="{{ friend_detail.contact.website_url }}">Salin</button>
               </dd>
             </div>
           {% endif %}

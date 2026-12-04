@@ -18,9 +18,23 @@ Buka [Nongkee lokal](http://127.0.0.1:8000/). Jalankan pengujian dengan `python 
 ## Alur pengguna
 
 - **Open Meets** menampilkan pertemuan yang masih berlangsung atau akan datang. Pilih kartu tambah untuk menentukan judul, topik, aturan bergabung, waktu, dan ruang. Dari kartu detail, peserta bisa bergabung atau mengirim permintaan. Host dapat menerima permintaan atau membatalkan meet.
-- **Kelas Kosong** menampilkan ketersediaan berdasarkan hari, jam WIB, gedung, jadwal di `meets/data/timetable.json`, dan reservasi Nongkee. Jadwal berasal dari contoh HTML dan perlu diperbarui saat jadwal kuliah berubah.
+- **Kelas Kosong** menampilkan ketersediaan berdasarkan hari, jam WIB, gedung, jadwal di `meets/data/timetable.json`, dan reservasi Nongkee. Jadwal diimpor dari SIAK (lihat **Memperbarui jadwal dari SIAK**) dan perlu diperbarui setiap semester.
 - **Friends** memakai username unik (@username). Kartu teman menampilkan rombel dan minat bersama. Penerima menekan **Terima** agar kedua akun tampil sebagai teman.
 - Pilih **Sign in → Create account** untuk mendaftar dengan email, nama tampilan, dan kata sandi. Buka **Profil** di kanan atas untuk mengubah username, nama, foto, rombel, dan minat. Kelas berikutnya dihitung dari jadwal mingguan dalam WIB. Untuk akun lama berbasis username, administrator perlu mengisi email unik dari pemilik akun melalui Django admin agar data meet dan pertemanannya tetap terhubung.
+
+## Memperbarui jadwal dari SIAK
+
+1. Login ke SIAK, buka **Jadwal Kuliah Keseluruhan**, pilih satu program studi, lalu simpan halamannya dengan **Ctrl+S → Webpage, HTML only**. Ulangi untuk setiap program studi (misalnya IK, SI, KKI, AI, IK S2).
+2. Cek dulu tanpa mengubah apa pun:
+
+   ```powershell
+   .\.venv\Scripts\python.exe manage.py import_siak --dry-run "$HOME\Downloads\JadwalIK.htm" "$HOME\Downloads\jadwalSI.htm"
+   ```
+
+   Perintah ini menampilkan jumlah jadwal, ruang baru, ruang yang hilang, dan baris yang tidak terbaca.
+3. Jalankan lagi tanpa `--dry-run` untuk menulis `meets/data/timetable.json`, lalu restart server.
+
+Impor **mengganti** daftar ruang akademik dan jadwal kelas dengan isi file SIAK. Ruang santai (`casual`) tetap. Jadwal yang sama dari beberapa file hanya disimpan sekali. Jangan commit file `.htm` dari SIAK karena bisa memuat data akun; pola `jadwal*.htm` sudah ada di `.gitignore`.
 
 ## Verifikasi mahasiswa UI
 
@@ -64,6 +78,7 @@ Jika host menyediakan Application Default Credentials, gunakan `docker compose u
 - **Cari ruang**: Kolom pencarian (`#room-search`) di halaman Kelas Kosong menyaring kartu ruang berdasarkan nama, dan tetap berlaku saat hari, jam, atau gedung diganti ([`meets/templates/meets/home.html`](meets/templates/meets/home.html), [`meets/static/meets/nongkee.js`](meets/static/meets/nongkee.js)).
 - **Ringkasan & urutan**: Di atas daftar tampil jumlah ruang kosong ("22 dari 30 ruang kosong pada 08:00 - 10:00"). Ruang kosong diurutkan dari yang paling lama kosong, lalu ruang terpakai di bawah ([`meets/views.py`](meets/views.py), `room_options` di [`meets/timetable.py`](meets/timetable.py)).
 - **Pengujian**: Menambahkan uji `FreeUntil` (jam kosong, urutan, ringkasan, dan kolom pencarian) di [`meets/tests.py`](meets/tests.py).
+- **Impor jadwal SIAK**: Perintah `manage.py import_siak` ([`meets/management/commands/import_siak.py`](meets/management/commands/import_siak.py), parser di [`meets/siak.py`](meets/siak.py)) mengubah halaman SIAK Jadwal Kuliah Keseluruhan menjadi `timetable.json`. Jadwal semester Gasal 2026/2027 (24/08–18/12/2026) dari prodi IK, SI, KKI, AI, dan IK S2 sudah diimpor: 422 jadwal di 41 ruang. Diuji oleh `SiakImport` di [`meets/tests.py`](meets/tests.py).
 
 ### Integrasi `nongkee-v2` & Profil Kontak Teman (`meets`)
 - **Integrasi cabang `nongkee-v2` dan `kelas-kosong-sampai-jam`**: Menggabungkan pembaruan katalog Kelas Kosong (`kelas-kosong-sampai-jam`) serta fitur radar status dari `nongkee-v2` ke arsitektur `StudentProfile` dan `FriendRequest` yang sudah ada.
@@ -71,3 +86,4 @@ Jika host menyediakan Application Default Credentials, gunakan `docker compose u
 - **Bidang kontak & profil tambahan**: Menambahkan `major`, `custom_status`, `bio`, `whatsapp`, `line_id`, `instagram_handle`, `github_handle`, dan `website_url` ke `StudentProfile` ([`meets/models.py`](meets/models.py), migrasi `0004`) dan form **Profil** ([`meets/profiles.py`](meets/profiles.py), [`meets/templates/meets/profile.html`](meets/templates/meets/profile.html)).
 - **Klik teman untuk melihat profil & kontak**: Mengklik kartu teman (atau tombol **Lihat Profil**) membuka modal profil teman ([`meets/templates/meets/friend_detail.html`](meets/templates/meets/friend_detail.html), endpoint `/friends/<id>/` di [`meets/social.py`](meets/social.py)) yang menampilkan informasi kontak yang telah diisi (`WhatsApp / HP`, `LINE ID`, `Instagram`, `GitHub`, `Website`, `Email`) lengkap dengan tautan dan tombol salin, status kuliah/meet aktif, daftar kelas & minat, serta tombol **Ajak Nongkee**.
 - **Pengujian**: Menambahkan uji profil kontak teman, privasi non-teman (404), serta filter/status langsung di [`meets/tests.py`](meets/tests.py).
+- **Cabang `Friends-Changes`**: Menggabungkan versi terbaru `main` (termasuk `impor-jadwal-siak` dan `kelas-kosong-sampai-jam`) dengan fitur profil kontak teman. Semua kontak yang diisi teman di bagian **Informasi Kontak** pada halaman Profil (WhatsApp / HP, LINE ID, Instagram, GitHub, Website / LinkedIn) beserta email, jurusan, status, dan bio tampil saat profil teman diklik, dan setiap kontak kini memiliki tombol **Salin**.
