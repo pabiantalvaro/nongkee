@@ -155,6 +155,53 @@ class AccountFlows(TestCase):
         self.assertEqual(self.native.get("/friends/").json()["people"], [])
         self.assertEqual(self.native.post("/friends/", {"action": "unfriend", "id": person["id"]}).status_code, 400)
 
+    def test_friend_profile_modal_shows_contact_information_only_when_friends(self):
+        self.native.post("/profile/", {
+            "first_name": "Adi",
+            "handle": "adi123",
+            "major": "Ilmu Komputer",
+            "custom_status": "Lagi di Perpusat",
+            "bio": "Suka backend Python",
+            "whatsapp": "081234567890",
+            "line_id": "adi.line",
+            "instagram_handle": "@adi.ig",
+            "github_handle": "adigh",
+            "website_url": "adi.dev",
+        })
+        # Partial update from older client must preserve existing contact fields.
+        self.native.post("/profile/", {"first_name": "Adi Putra"})
+        self.assertEqual(self.native.get("/api/state/").json()["user"]["contact"]["whatsapp"], "081234567890")
+
+        self.web.post("/friends/", {"action": "invite", "handle": "adi123"})
+        person, = self.native.get("/friends/").json()["people"]
+
+        # Pending request cannot view friend's private profile or contact info.
+        self.assertEqual(self.web.get(f"/friends/{person['id']}/").status_code, 404)
+
+        self.native.post("/friends/", {"action": "accept", "id": person["id"]})
+
+        friends_page = self.web.get("/friends/")
+        self.assertContains(friends_page, f'data-friend-profile-url="/friends/{person["id"]}/"')
+        self.assertContains(friends_page, "Sedang Kuliah")
+
+        modal = self.web.get(f"/friends/{person['id']}/")
+        self.assertEqual(modal.status_code, 200)
+        self.assertContains(modal, "Adi Putra")
+        self.assertContains(modal, "Ilmu Komputer")
+        self.assertContains(modal, "Lagi di Perpusat")
+        self.assertContains(modal, "Suka backend Python")
+        self.assertContains(modal, "081234567890")
+        self.assertContains(modal, "https://wa.me/6281234567890")
+        self.assertContains(modal, "adi.line")
+        self.assertContains(modal, "@adi.ig")
+        self.assertContains(modal, "adigh")
+        self.assertContains(modal, "https://adi.dev")
+        self.assertContains(modal, "adi@example.com")
+
+        direct = self.web.get(f"/friends/?friend={person['id']}")
+        self.assertContains(direct, "Informasi Kontak")
+        self.assertContains(direct, "081234567890")
+
 
 class FreeUntil(TestCase):
     def test_free_room_shows_next_class_start(self):

@@ -676,3 +676,47 @@ nav{position:fixed;top:auto;bottom:10px;left:50%;transform:translateX(-50%);widt
 #roomsGrid [data-name][hidden]{display:none}
 #room-search{min-width:260px}
 .dir-free-note{color:var(--muted);font-size:13px;margin-top:4px}
+.handle-share-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.status-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.status-dot-inline{width:7px;height:7px;border-radius:50%;background:currentColor}
+.status-meet{background:var(--lime);color:var(--forest)}
+.status-class{background:#fef3c7;color:#92400e}
+.status-free{background:#e8f5e9;color:#1b5e20}
+.friend-state-filters{display:flex;gap:6px;flex-wrap:wrap}
+.friend-card.is-clickable{cursor:pointer;transition:transform .14s,box-shadow .14s,border-color .14s}
+.friend-card.is-clickable:hover{transform:translateY(-2px);border-color:var(--green);box-shadow:0 8px 20px rgba(18,83,60,.08)}
+.live-class-line{color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:7px 10px;font-weight:500}
+.custom-status-line{color:var(--forest);font-style:italic}
+.cover-status{margin-top:6px;opacity:.92;font-size:15px}
+.profile-divider{border:0;border-top:1px solid var(--line);margin:22px 0 16px}
+.profile-section-title{font-size:18px;margin-bottom:4px;color:var(--ink)}
+.profile-section-hint{font-size:13px;color:var(--muted);margin-bottom:8px}
+.profile-field textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit;resize:vertical}
+#modal:has(.friend-detail){background:#fff;border:3px solid var(--lime);padding:34px 38px;min-height:0}
+.friend-detail{display:grid;gap:22px;color:var(--ink)}
+.friend-detail-hero{display:flex;align-items:center;gap:20px;padding-right:48px;flex-wrap:wrap}
+.friend-detail-avatar{width:84px;height:84px;border-radius:50%;background:#d9f4bf;color:var(--forest);display:grid;place-items:center;font-size:34px;font-weight:800;flex:none;overflow:hidden;border:3px solid var(--lime)}
+.friend-detail-avatar img{width:100%;height:100%;object-fit:cover}
+.friend-detail-title{min-width:0;flex:1}
+.friend-detail-badges{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.friend-detail #mt{position:static;padding:0;font-size:32px;line-height:1.15;color:var(--ink)}
+.friend-detail-handle{color:var(--muted);font-weight:600;margin-top:2px}
+.friend-detail-status{margin-top:6px;font-size:14px;color:var(--forest);font-style:italic}
+.friend-detail-bio{margin-top:6px;font-size:14px;line-height:1.45;color:var(--ink)}
+.friend-detail-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:16px;align-items:start}
+.friend-detail-box{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:12px}
+.friend-detail-box h3{font-size:16px;color:var(--forest)}
+.contact-list{display:grid;gap:10px}
+.contact-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:8px;border-bottom:1px solid #e7efe4;flex-wrap:wrap}
+.contact-row:last-child{padding-bottom:0;border-bottom:0}
+.contact-row dt{font-size:13px;font-weight:650;color:var(--muted)}
+.contact-row dd{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;word-break:break-word}
+.contact-row a{color:var(--forest);text-decoration:underline;text-underline-offset:2px}
+.friend-detail-empty{font-size:14px;color:var(--muted)}
+.friend-activity-stack{display:grid;gap:10px}
+.activity-item{padding:10px 12px;border-radius:12px;display:grid;gap:2px;font-size:13px}
+.activity-item.is-meet{background:#ecf9e2;border:1px solid #b8e69a}
+.activity-item.is-class{background:#fffbeb;border:1px solid #fde68a}
+.detail-sublabel{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.friend-detail-footer{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding-top:4px}
+@media(max-width:680px){#modal:has(.friend-detail){padding:22px}.friend-detail-grid{grid-template-columns:1fr}.friend-detail-avatar{width:64px;height:64px;font-size:26px}}

@@ -9,9 +9,14 @@
       </div>
     </form>
     <div class="handle-share">
-      <div>
-        <span class="handle-share-label">Username kamu</span>
-        <strong id="my-handle">@{{ user.student.handle }}</strong>
+      <div class="handle-share-meta">
+        <div>
+          <span class="handle-share-label">Username kamu</span>
+          <strong id="my-handle">@{{ user.student.handle }}</strong>
+        </div>
+        {% if my_status %}
+          <span class="status-pill {{ my_status.badge_class }}"><span class="status-dot-inline"></span>{{ my_status.badge }}</span>
+        {% endif %}
       </div>
       <button type="button" class="secondary small-btn" data-copy-handle="@{{ user.student.handle }}">Salin username</button>
     </div>
@@ -67,7 +72,12 @@
         <button type="button" class="mini-pill" data-friend-tab="incoming" aria-selected="false">Masuk ({{ incoming|length }})</button>
         <button type="button" class="mini-pill" data-friend-tab="sent" aria-selected="false">Terkirim ({{ sent|length }})</button>
       </div>
-      <label class="friend-meet-filter"><input type="checkbox" id="friend-in-meet"> Sedang di Meet</label>
+      <div class="friend-state-filters" role="group" aria-label="Filter aktivitas teman">
+        <button type="button" class="mini-pill active" data-friend-state-filter="all">Semua Aktivitas</button>
+        <button type="button" class="mini-pill" data-friend-state-filter="meet">Sedang di Meet</button>
+        <button type="button" class="mini-pill" data-friend-state-filter="class">Sedang Kuliah</button>
+        <button type="button" class="mini-pill" data-friend-state-filter="free">Free</button>
+      </div>
     </div>
 
     {% if incoming %}
@@ -78,7 +88,7 @@
         </div>
         <div class="friends-grid">
           {% for person in incoming %}
-            <article class="friend-card is-incoming" data-friend-group="incoming" data-in-meet="0">
+            <article class="friend-card is-incoming" data-friend-group="incoming" data-friend-state="pending" data-in-meet="0">
               <div class="friend-card-head">
                 <div class="friend-avatar">{% if person.avatar %}<img src="{{ person.avatar }}" alt="">{% else %}{{ person.name|first|upper }}{% endif %}</div>
                 <div class="friend-ident">
@@ -119,15 +129,28 @@
         </div>
         <div class="friends-grid">
           {% for person in accepted %}
-            <article class="friend-card is-friend" data-friend-group="accepted" data-in-meet="{% if person.active_meet %}1{% else %}0{% endif %}">
+            <article class="friend-card is-friend is-clickable"
+                     data-friend-group="accepted"
+                     data-friend-state="{{ person.live_status.state }}"
+                     data-in-meet="{% if person.active_meet or person.live_status.state == 'meet' %}1{% else %}0{% endif %}"
+                     data-friend-profile-url="{% url 'meets:friend_profile' person.id %}"
+                     data-friend-href="{% url 'meets:friends' %}?friend={{ person.id }}">
               <div class="friend-card-head">
                 <div class="friend-avatar">{% if person.avatar %}<img src="{{ person.avatar }}" alt="">{% else %}{{ person.name|first|upper }}{% endif %}</div>
                 <div class="friend-ident">
                   <h3>{{ person.name }}</h3>
-                  <small>@{{ person.handle }} · {{ person.status }}</small>
+                  <small>@{{ person.handle }}{% if person.major %} · {{ person.major }}{% endif %}</small>
                 </div>
+                {% if person.live_status %}
+                  <span class="status-pill {{ person.live_status.badge_class }}"><span class="status-dot-inline"></span>{{ person.live_status.badge }}</span>
+                {% endif %}
               </div>
               <div class="friend-card-body">
+                {% if person.live_status.state == 'class' %}
+                  <p class="live-class-line">Sedang kuliah: <strong>{{ person.live_status.title }}</strong> · {{ person.live_status.location }} ({{ person.live_status.time }})</p>
+                {% elif person.custom_status %}
+                  <p class="custom-status-line">"{{ person.custom_status }}"</p>
+                {% endif %}
                 {% if person.active_meet %}
                   <a class="meet-live-pill" href="{% url 'meets:home' %}?meet={{ person.active_meet.id }}">
                     <span>Sedang di Meet: <strong>{{ person.active_meet.title }}</strong> · {{ person.active_meet.room }} ({{ person.active_meet.window }} WIB)</span>
@@ -150,6 +173,7 @@
                 {% endif %}
               </div>
               <div class="friend-card-actions">
+                <a class="secondary small-btn" href="{% url 'meets:friends' %}?friend={{ person.id }}" data-open-friend-profile>Lihat Profil</a>
                 <button type="button" class="primary small-btn" data-invite-friend="{{ person.name }}">Ajak Nongkee</button>
                 <form method="post" data-confirm="Hapus {{ person.name }} dari daftar teman?">{% csrf_token %}
                   <input type="hidden" name="id" value="{{ person.id }}">
@@ -170,7 +194,7 @@
         </div>
         <div class="friends-grid">
           {% for person in sent %}
-            <article class="friend-card is-sent" data-friend-group="sent" data-in-meet="0">
+            <article class="friend-card is-sent" data-friend-group="sent" data-friend-state="pending" data-in-meet="0">
               <div class="friend-card-head">
                 <div class="friend-avatar">{% if person.avatar %}<img src="{{ person.avatar }}" alt="">{% else %}{{ person.name|first|upper }}{% endif %}</div>
                 <div class="friend-ident">

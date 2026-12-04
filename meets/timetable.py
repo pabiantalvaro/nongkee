@@ -4,9 +4,10 @@ from datetime import datetime, time, timedelta
 from functools import cache
 from pathlib import Path
 
+from django.db import models
 from django.utils import timezone
 
-from .models import Meet, RoomUse
+from .models import Meet, Participation, RoomUse
 
 DAYS = ('Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu')
 BUILDINGS = [('new', 'Gedung Baru'), ('old', 'Gedung Lama'), ('lab', 'Lab'), ('', 'Semua')]
@@ -111,3 +112,54 @@ def room_options(date, window, building, include_casual=False):
     rooms.sort(key=lambda room: room.get('free_until') or '99:99', reverse=True)
     rooms.sort(key=lambda room: room['busy'])
     return rooms
+
+
+def get_user_status(user, target_time=None):
+    """Return live campus status ('meet', 'class', or 'free') for a user."""
+    now = target_time or timezone.localtime()
+    now_date = now.date()
+    now_time = now.strftime('%H:%M')
+    day_idx = now_date.weekday()
+    day_label = DAYS[day_idx] if day_idx < len(DAYS) else 'Minggu'
+
+    user_meets = Meet.objects.filter(
+        models.Q(host=user) | models.Q(participants__user=user, participants__status=Participation.Status.JOINED),
+        date=now_date,
+    ).distinct()
+    for meet in user_meets:
+        if local_start(meet.date, meet.window) <= now <= local_end(meet.date, meet.window):
+            return {
+                'state': 'meet',
+                'badge': 'Sedang Meet',
+                'badge_class': 'status-meet',
+                'title': meet.title,
+                'location': meet.room,
+                'time': meet.get_window_display(),
+                'meet_id': meet.pk,
+            }
+
+    student = getattr(user, 'student', None)
+    classes = (student.classes if student else None) or []
+    if classes:
+        for entry in timetable()['classes']:
+            full_label = f"{entry['course_name']} · {entry['class_name']}"
+            if entry['day'] == day_label and (full_label in classes or entry['class_name'] in classes):
+                if entry['start_time'] <= now_time <= entry['end_time']:
+                    return {
+                        'state': 'class',
+                        'badge': 'Sedang Kuliah',
+                        'badge_class': 'status-class',
+                        'title': entry['course_name'],
+                        'location': entry['room'],
+                        'time': f"{entry['start_time']}–{entry['end_time']}",
+                    }
+
+    custom = (student.custom_status if student else '') or ''
+    return {
+        'state': 'free',
+        'badge': 'Free',
+        'badge_class': 'status-free',
+        'title': custom or 'Free / Siap Nongkee',
+        'location': '',
+        'time': '',
+    }

@@ -5,10 +5,12 @@ from django.db.models import Prefetch, Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from .models import FriendRequest, Meet, Participation, StudentProfile
-from .profiles import StudentForm, catalogue, next_class, photo_url, profile_data, profile_for
+from .profiles import StudentForm, catalogue, contact_data, next_class, photo_url, profile_data, profile_for
+from .timetable import get_user_status
 from .views import active_meet, create_modal_context
 
 SSO_MESSAGE = "SSO UI belum terhubung. Status mahasiswa Anda masih Belum terverifikasi."
@@ -85,10 +87,61 @@ def connections(user):
             "status": "Friends" if row.accepted else "Terkirim" if row.sender_id == user.pk else "Permintaan masuk",
         }
         if row.accepted:
+            contact = contact_data(peer, other.email)
+            entry["major"] = peer.major
+            entry["bio"] = peer.bio
+            entry["custom_status"] = peer.custom_status
+            entry["contact"] = contact
+            entry["live_status"] = get_user_status(other)
             entry["next_class"] = next_class(peer.classes)
             entry["active_meet"] = meets_by_user.get(other.pk)
         people.append(entry)
     return people
+
+
+def _whatsapp_link(raw):
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    if len(digits) < 7:
+        return ""
+    if digits.startswith("0"):
+        digits = "62" + digits[1:]
+    return f"https://wa.me/{digits}"
+
+
+def friend_profile_context(user, pk):
+    """Build full friend profile & contact payload for an accepted friendship."""
+    row = get_object_or_404(
+        FriendRequest.objects.filter(Q(sender=user) | Q(recipient=user), accepted=True)
+        .select_related("sender__student", "recipient__student")
+        .defer("sender__student__avatar", "recipient__student__avatar"),
+        pk=pk,
+    )
+    own = profile_for(user)
+    own_classes = set(own.classes)
+    own_interests = {s.casefold() for s in own.interests}
+    other = row.recipient if row.sender_id == user.pk else row.sender
+    peer = other.student
+    contact = contact_data(peer, other.email)
+    contact["whatsapp_url"] = _whatsapp_link(peer.whatsapp)
+    active_map = _active_meets_by_user({other.pk})
+    return {
+        "id": row.pk,
+        "name": name(other),
+        "handle": peer.handle,
+        "avatar": photo_url(peer),
+        "major": peer.major,
+        "bio": peer.bio,
+        "custom_status": peer.custom_status,
+        "live_status": get_user_status(other),
+        "next_class": next_class(peer.classes),
+        "active_meet": active_map.get(other.pk),
+        "classes": peer.classes,
+        "shared_classes": sorted(own_classes.intersection(peer.classes)),
+        "interests": peer.interests,
+        "shared_interests": [i for i in peer.interests if i.casefold() in own_interests],
+        "contact": contact,
+        "has_contact": any(contact[k] for k in ("whatsapp", "line_id", "instagram_handle", "github_handle", "website_url", "email")),
+    }
 
 
 def friend_suggestions(user, limit=6):
@@ -143,6 +196,8 @@ def profile(request):
         # Earlier clients only send the display name.
         data.setdefault("handle", person.handle)
         data.setdefault("interests", ", ".join(person.interests))
+        for field in StudentForm.CONTACT_FIELDS:
+            data.setdefault(field, getattr(person, field))
         if "classes" not in data and "classes_present" not in data:
             data.setlist("classes", person.classes)
     form = StudentForm(data, request.FILES if data is not None else None, profile=person)
@@ -215,8 +270,16 @@ def friends(request):
     if wants_json(request):
         return JsonResponse({"people": people, "error": error}, status=400 if error else 200)
     incoming = [p for p in people if p["status"] == "Permintaan masuk"]
-    accepted = [p for p in people if p["status"] == "Friends"]
+    state_order = {"meet": 0, "class": 1, "free": 2}
+    accepted = sorted(
+        (p for p in people if p["status"] == "Friends"),
+        key=lambda item: (state_order.get((item.get("live_status") or {}).get("state"), 3), item["name"].casefold()),
+    )
     sent = [p for p in people if p["status"] == "Terkirim"]
+    friend_detail = None
+    selected_friend = request.GET.get("friend", "")
+    if selected_friend.isascii() and selected_friend.isdecimal() and len(selected_friend) <= 18:
+        friend_detail = friend_profile_context(request.user, int(selected_friend))
     return render(request, "meets/home.html", {
         "page": "friends",
         "people": people,
@@ -224,6 +287,18 @@ def friends(request):
         "accepted": accepted,
         "sent": sent,
         "suggestions": friend_suggestions(request.user),
+        "my_status": get_user_status(request.user),
+        "friend_detail": friend_detail,
         "friend_error": error,
         **create_modal_context(),
     })
+
+
+@login_required
+@require_GET
+@never_cache
+def friend_profile(request, pk):
+    info = friend_profile_context(request.user, pk)
+    if wants_json(request):
+        return JsonResponse({"friend": info})
+    return render(request, "meets/friend_detail.html", {"friend_detail": info})

@@ -5,6 +5,7 @@ from io import BytesIO
 from uuid import uuid4
 
 from django import forms
+from django.core.validators import URLValidator
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -45,11 +46,32 @@ def next_class(classes):
                 "time": start, "room": room}
 
 
+def contact_data(profile, email=""):
+    return {
+        "email": email,
+        "whatsapp": profile.whatsapp,
+        "line_id": profile.line_id,
+        "instagram_handle": profile.instagram_handle,
+        "github_handle": profile.github_handle,
+        "website_url": profile.website_url,
+    }
+
+
 def profile_data(user):
     profile = profile_for(user)
-    return {"name": user.first_name or profile.handle, "email": user.email,
-            "handle": profile.handle, "avatar": photo_url(profile), "classes": profile.classes,
-            "interests": profile.interests, "next_class": next_class(profile.classes)}
+    return {
+        "name": user.first_name or profile.handle,
+        "email": user.email,
+        "handle": profile.handle,
+        "avatar": photo_url(profile),
+        "classes": profile.classes,
+        "interests": profile.interests,
+        "major": profile.major,
+        "bio": profile.bio,
+        "custom_status": profile.custom_status,
+        "contact": contact_data(profile, user.email),
+        "next_class": next_class(profile.classes),
+    }
 
 
 def thumbnail(raw):
@@ -71,16 +93,40 @@ class StudentForm(forms.Form):
     first_name = forms.CharField(label="Nama tampilan", max_length=150)
     handle = forms.RegexField(label="Username", regex=r"^[a-zA-Z0-9_]{3,30}$", max_length=30,
                               help_text="3–30 huruf, angka, atau garis bawah.")
+    major = forms.CharField(label="Jurusan / Prodi", required=False, max_length=60,
+                            widget=forms.TextInput(attrs={"placeholder": "misalnya Ilmu Komputer"}))
+    custom_status = forms.CharField(label="Status saat ini", required=False, max_length=140,
+                                    widget=forms.TextInput(attrs={"placeholder": "misalnya Lagi di Perpusat, siap nongkee"}))
+    bio = forms.CharField(label="Bio singkat", required=False, max_length=280,
+                          widget=forms.Textarea(attrs={"rows": 2, "placeholder": "Ceritakan singkat tentang kamu…"}))
+    whatsapp = forms.CharField(label="WhatsApp / No. HP", required=False, max_length=40,
+                               widget=forms.TextInput(attrs={"placeholder": "0812xxxxxxxx"}))
+    line_id = forms.CharField(label="LINE ID", required=False, max_length=60,
+                              widget=forms.TextInput(attrs={"placeholder": "@line_id"}))
+    instagram_handle = forms.CharField(label="Instagram", required=False, max_length=80,
+                                       widget=forms.TextInput(attrs={"placeholder": "@username"}))
+    github_handle = forms.CharField(label="GitHub", required=False, max_length=80,
+                                    widget=forms.TextInput(attrs={"placeholder": "username"}))
+    website_url = forms.CharField(label="Website / LinkedIn", required=False, max_length=200,
+                                  widget=forms.TextInput(attrs={"placeholder": "https://..."}))
     classes = forms.MultipleChoiceField(label="Kelas saya", required=False)
     interests = forms.CharField(label="Minat", required=False, max_length=350,
                                 help_text="Pisahkan dengan koma, misalnya UI Design, Basket, Python.")
     photo = forms.FileField(label="Ganti foto", required=False, widget=forms.FileInput(attrs={"accept": "image/png,image/jpeg,image/webp"}))
     remove_photo = forms.BooleanField(label="Hapus foto", required=False)
 
+    CONTACT_FIELDS = ("major", "custom_status", "bio", "whatsapp", "line_id", "instagram_handle", "github_handle", "website_url")
+
     def __init__(self, *args, profile, **kwargs):
         self.profile = profile
-        super().__init__(*args, initial={"first_name": profile.user.first_name or profile.handle, "handle": profile.handle,
-                         "classes": profile.classes, "interests": ", ".join(profile.interests)}, **kwargs)
+        initial = {
+            "first_name": profile.user.first_name or profile.handle,
+            "handle": profile.handle,
+            "classes": profile.classes,
+            "interests": ", ".join(profile.interests),
+            **{field: getattr(profile, field) for field in self.CONTACT_FIELDS},
+        }
+        super().__init__(*args, initial=initial, **kwargs)
         self.fields["classes"].choices = [(c, c) for c in sorted(set(catalogue()) | set(profile.classes))]
 
     def clean_handle(self):
@@ -88,6 +134,21 @@ class StudentForm(forms.Form):
         if StudentProfile.objects.filter(handle=handle).exclude(pk=self.profile.pk).exists():
             raise forms.ValidationError("Username ini sudah digunakan.")
         return handle
+
+    def clean_instagram_handle(self):
+        return self.cleaned_data["instagram_handle"].strip().lstrip("@")
+
+    def clean_github_handle(self):
+        return self.cleaned_data["github_handle"].strip().lstrip("@")
+
+    def clean_website_url(self):
+        url = self.cleaned_data["website_url"].strip()
+        if not url:
+            return ""
+        if "://" not in url:
+            url = f"https://{url}"
+        URLValidator(schemes=["http", "https"])(url)
+        return url
 
     def clean_interests(self):
         values = {}
@@ -118,6 +179,9 @@ class StudentForm(forms.Form):
         profile.classes = list(dict.fromkeys(data["classes"]))
         profile.interests = data["interests"]
         fields = ["handle", "classes", "interests"]
+        for field in self.CONTACT_FIELDS:
+            setattr(profile, field, data[field].strip())
+            fields.append(field)
         if data["photo"] or data["remove_photo"]:
             profile.avatar = data["photo"] or b""
             profile.avatar_key = uuid4() if profile.avatar else None

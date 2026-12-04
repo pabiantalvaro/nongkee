@@ -18,7 +18,8 @@ function setModal(name, trigger) {
     document.querySelector(name === 'create' ? '#newTitle' : '#closeDetail').focus();
   } else {
     lastTrigger?.focus();
-    if (new URLSearchParams(location.search).has('meet')) history.replaceState(null, '', location.pathname);
+    const params = new URLSearchParams(location.search);
+    if (params.has('meet') || params.has('friend')) history.replaceState(null, '', location.pathname);
   }
 }
 
@@ -241,19 +242,21 @@ copyBtn?.addEventListener('click', async () => {
 
 const friendSearch = document.querySelector('#friend-search');
 const friendTabs = [...document.querySelectorAll('[data-friend-tab]')];
-const friendMeetOnly = document.querySelector('#friend-in-meet');
+const friendStateFilters = [...document.querySelectorAll('[data-friend-state-filter]')];
 let activeFriendTab = 'all';
+let activeFriendState = 'all';
 
 function filterFriends() {
   const cards = [...document.querySelectorAll('[data-friend-group]')];
   if (!cards.length) return;
   const term = (friendSearch?.value || '').trim().toLowerCase();
-  const meetOnly = Boolean(friendMeetOnly?.checked);
   for (const card of cards) {
     const matchesTab = activeFriendTab === 'all' || card.dataset.friendGroup === activeFriendTab;
-    const matchesMeet = !meetOnly || card.dataset.inMeet === '1';
+    const matchesState = activeFriendState === 'all' ||
+      card.dataset.friendState === activeFriendState ||
+      (activeFriendState === 'meet' && card.dataset.inMeet === '1');
     const matchesText = !term || card.textContent.toLowerCase().includes(term);
-    card.hidden = !(matchesTab && matchesMeet && matchesText);
+    card.hidden = !(matchesTab && matchesState && matchesText);
   }
   document.querySelectorAll('[data-friend-section]').forEach(section => {
     const hasVisible = [...section.querySelectorAll('[data-friend-group]')].some(card => !card.hidden);
@@ -264,7 +267,6 @@ function filterFriends() {
 }
 
 friendSearch?.addEventListener('input', filterFriends);
-friendMeetOnly?.addEventListener('change', filterFriends);
 friendTabs.forEach(tab => {
   tab.addEventListener('click', () => {
     activeFriendTab = tab.dataset.friendTab;
@@ -276,10 +278,37 @@ friendTabs.forEach(tab => {
     filterFriends();
   });
 });
+friendStateFilters.forEach(pill => {
+  pill.addEventListener('click', () => {
+    activeFriendState = pill.dataset.friendStateFilter;
+    friendStateFilters.forEach(item => item.classList.toggle('active', item === pill));
+    filterFriends();
+  });
+});
+
+async function openFriendProfile(card) {
+  const url = card?.dataset?.friendProfileUrl;
+  const fallbackHref = card?.dataset?.friendHref;
+  if (!url) return;
+  detailRequest?.abort();
+  const request = new AbortController();
+  detailRequest = request;
+  try {
+    const response = await fetch(url, { signal: request.signal });
+    if (!response.ok) throw new Error('Friend profile lookup failed');
+    const html = await response.text();
+    if (!request.signal.aborted) {
+      document.querySelector('#detailContent').innerHTML = html;
+      setModal('detail', card);
+      if (fallbackHref) history.replaceState(null, '', fallbackHref);
+    }
+  } catch (error) {
+    if (!request.signal.aborted && fallbackHref) location.assign(fallbackHref);
+  }
+}
 
 let lastPrefilledTitle = '';
-document.querySelector('.friends-panel')?.addEventListener('click', event => {
-  const inviteBtn = event.target.closest('[data-invite-friend]');
+function handleInviteFriend(inviteBtn) {
   if (!inviteBtn || !createForm) return;
   const titleInput = document.querySelector('#newTitle');
   if (titleInput && (!titleInput.value.trim() || titleInput.value === lastPrefilledTitle)) {
@@ -287,4 +316,39 @@ document.querySelector('.friends-panel')?.addEventListener('click', event => {
     titleInput.value = lastPrefilledTitle;
   }
   openCreate(inviteBtn);
+}
+
+document.querySelector('.friends-panel')?.addEventListener('click', event => {
+  const inviteBtn = event.target.closest('[data-invite-friend]');
+  if (inviteBtn) {
+    handleInviteFriend(inviteBtn);
+    return;
+  }
+  const openLink = event.target.closest('[data-open-friend-profile]');
+  if (openLink && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    openFriendProfile(openLink.closest('[data-friend-profile-url]'));
+    return;
+  }
+  if (event.target.closest('a, button, form, input')) return;
+  const card = event.target.closest('[data-friend-profile-url]');
+  if (card) openFriendProfile(card);
+});
+
+detail?.addEventListener('click', async event => {
+  const inviteBtn = event.target.closest('[data-invite-friend]');
+  if (inviteBtn) {
+    handleInviteFriend(inviteBtn);
+    return;
+  }
+  const copyTextBtn = event.target.closest('[data-copy-text]');
+  if (copyTextBtn) {
+    const value = copyTextBtn.dataset.copyText;
+    const original = copyTextBtn.textContent;
+    try {
+      await navigator.clipboard.writeText(value);
+      copyTextBtn.textContent = 'Tersalin!';
+      setTimeout(() => { copyTextBtn.textContent = original; }, 1600);
+    } catch {}
+  }
 });

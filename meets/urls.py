@@ -15,6 +15,7 @@ urlpatterns = [
     path('api/state/', desktop_api.state),
     path('api/account/<str:action>/', desktop_api.account),
     path('friends/', social.friends, name='friends'),
+    path('friends/<int:pk>/', social.friend_profile, name='friend_profile'),
     path('profile/', social.profile, name='profile'),
     path('profile/verify/', social.verify, name='verify'),
     path('', views.home, name='home'),
