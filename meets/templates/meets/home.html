@@ -64,9 +64,9 @@
       <p id="no-results" class="notice" hidden>Tidak ada meet yang cocok.</p>
       <div id="grid">
         {% if user.is_authenticated %}
-          <button type="button" class="card create" id="openCreateCard" aria-label="Start a Meet"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="20"/><path d="M23 14v18M14 23h18"/></svg><span>Start a Meet</span></button>
+          <button type="button" class="card create" id="openCreateCard" aria-label="Start a Meet"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="20"/><path d="M23 14v18M14 23h18"/></svg></button>
         {% else %}
-          <a class="card create" href="{% url 'meets:login' %}?next={{ request.path|urlencode }}" aria-label="Sign in to start a meet"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="20"/><path d="M23 14v18M14 23h18"/></svg><span>Start a Meet</span></a>
+          <a class="card create" href="{% url 'meets:login' %}?next={{ request.path|urlencode }}" aria-label="Sign in to start a meet"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="20"/><path d="M23 14v18M14 23h18"/></svg></a>
         {% endif %}
         {% for item in meet_list %}
           <a class="card{% if item.is_host or item.member.status == 'joined' %} mine{% endif %}" href="?meet={{ item.meet.pk }}" data-detail-url="{% url 'meets:detail' item.meet.pk %}">

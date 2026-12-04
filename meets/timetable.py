@@ -84,11 +84,83 @@ def next_uses(date, window):
     return starts
 
 
-def room_options(date, window, building, include_casual=False):
+def minutes(value):
+    hours, mins = value.split(':')
+    return int(hours) * 60 + int(mins)
+
+
+def clock(total):
+    return f'{total // 60:02}:{total % 60:02}'
+
+
+def day_uses(date):
+    """Everything booked on one day, per room key: classes from the timetable and Nongkee meets."""
+    day = DAYS[date.weekday()]
+    uses = {}
+    for entry in timetable()['classes']:
+        if entry['day'] == day:
+            use = {'start': entry['start_time'], 'end': entry['end_time'], 'kind': 'class',
+                   'label': f"{entry['course_name']} ({entry['class_name']})"}
+            for key in room_keys(entry['room']):
+                uses.setdefault(key, []).append(use)
+    for key, meet_window, title in RoomUse.objects.filter(date=date).values_list('room_key', 'window', 'meet__title'):
+        start, end = meet_window.split('-')
+        uses.setdefault(key, []).append({'start': start, 'end': end, 'kind': 'meet', 'label': f'Meet: {title}'})
+    return uses
+
+
+def day_bounds(uses):
+    """Timeline range in minutes: at least 08:00-18:00, widened to whole hours around any booking."""
+    starts = [minutes(use['start']) for items in uses.values() for use in items]
+    ends = [minutes(use['end']) for items in uses.values() for use in items]
+    first = min([8 * 60, *starts]) // 60 * 60
+    last = -(-max([18 * 60, *ends]) // 60) * 60
+    return first, last
+
+
+def room_day(keys, uses, window, bounds):
+    """One room's day as timeline segments (class, meet and the free gaps between them)."""
+    first, last = bounds
+    span = last - first
+
+    def place(start, end):
+        return {'left': f'{(start - first) / span * 100:.3f}', 'width': f'{(end - start) / span * 100:.3f}'}
+
+    booked, seen = [], set()
+    for key in keys:
+        for use in uses.get(key, []):
+            ident = (use['start'], use['end'], use['label'])
+            if ident not in seen:
+                seen.add(ident)
+                booked.append(use)
+    booked.sort(key=lambda use: (use['start'], use['end']))
+
+    segments, cursor = [], first
+    for use in booked:
+        start, end = minutes(use['start']), minutes(use['end'])
+        if start > cursor:
+            segments.append({'start': clock(cursor), 'end': clock(start), 'kind': 'free', 'label': 'Kosong',
+                             **place(cursor, start)})
+        segments.append({**use, **place(start, end)})
+        cursor = max(cursor, end)
+    if cursor < last:
+        segments.append({'start': clock(cursor), 'end': clock(last), 'kind': 'free', 'label': 'Kosong',
+                         **place(cursor, last)})
+    window_start, window_end = (minutes(part) for part in window.split('-'))
+    return {
+        'segments': segments,
+        'window': place(window_start, window_end),
+        'hours': [{'label': clock(hour), **place(hour, hour)} for hour in range(first, last + 1, 120)],
+    }
+
+
+def room_options(date, window, building, include_casual=False, include_day=False):
     data = timetable()
     classes = scheduled_classes(date, window)
     meet_rooms = dict(RoomUse.objects.filter(date=date, window=window).values_list('room_key', 'meet__title'))
     upcoming = next_uses(date, window)
+    uses = day_uses(date) if include_day else {}
+    bounds = day_bounds(uses) if include_day else None
     rooms = []
     for name in data['academic']:
         normalized = name.lower().replace('.', '')
@@ -104,7 +176,10 @@ def room_options(date, window, building, include_casual=False):
             meet_title = next((meet_rooms[key] for key in keys if key in meet_rooms), '')
             busy = bool(entry or meet_title)
             free_until = '' if busy else min((upcoming[key] for key in keys if key in upcoming), default='')
-            rooms.append({'name': name, 'class': entry, 'meet': meet_title, 'busy': busy, 'free_until': free_until})
+            room = {'name': name, 'class': entry, 'meet': meet_title, 'busy': busy, 'free_until': free_until}
+            if include_day:
+                room['day'] = room_day(keys, uses, window, bounds)
+            rooms.append(room)
     if include_casual and building in ('', 'casual'):
         rooms.extend({'name': name, 'casual': True, 'busy': False} for name in data['casual'])
     # Free rooms first, the longest-free ones on top ('' means free until the end of the day), then by name.

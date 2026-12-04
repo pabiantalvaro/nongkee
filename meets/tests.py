@@ -286,3 +286,46 @@ class SiakImport(TestCase):
             call_command('import_siak', str(page), '--dry-run', stdout=out, stderr=StringIO())
         self.assertIn('2 jadwal kelas di 1 ruang', out.getvalue())
         self.assertEqual(TIMETABLE.read_bytes(), before)
+
+
+class RoomDaySchedule(TestCase):
+    def test_timeline_covers_day_with_classes_meets_and_gaps(self):
+        from datetime import date
+
+        from .models import Meet, RoomUse
+        from .timetable import room_options, timetable
+
+        tuesday = date(2026, 12, 8)
+        name = next(entry['room'] for entry in timetable()['classes']
+                    if entry['day'] == 'Selasa' and entry['room'].startswith('A6.10'))
+        host = User.objects.create_user('host@example.com', password='x-pass-123!')
+        meet = Meet.objects.create(title='Belajar Bareng', topic=Meet.Topic.WEB, date=tuesday,
+                                   window='15:00-17:00', room=name, host=host)
+        RoomUse.objects.create(meet=meet, room_key='A6.10', date=tuesday, window='15:00-17:00')
+
+        room = {room['name']: room for room in room_options(tuesday, '08:00-10:00', '', include_day=True)}[name]
+        segments = room['day']['segments']
+        kinds = {segment['kind'] for segment in segments}
+        self.assertTrue({'class', 'meet', 'free'} <= kinds)
+        self.assertIn({'start': '15:00', 'end': '17:00', 'kind': 'meet', 'label': 'Meet: Belajar Bareng'},
+                      [{k: s[k] for k in ('start', 'end', 'kind', 'label')} for s in segments])
+        # Every minute from 08:00 to 18:00 is covered, and no free block overlaps a class or meet.
+        from .timetable import minutes
+        spans = [(minutes(s['start']), minutes(s['end']), s['kind']) for s in segments]
+        covered = set()
+        for start, end, _ in spans:
+            covered.update(range(start, end))
+        self.assertEqual(covered, set(range(8 * 60, 18 * 60)))
+        for start, end, kind in spans:
+            if kind == 'free':
+                self.assertFalse(any(b_start < end and b_end > start for b_start, b_end, b_kind in spans if b_kind != 'free'))
+        self.assertEqual(room['day']['window'], {'left': '0.000', 'width': '20.000'})  # 08-10 of 08-18
+
+        # The picker and the desktop API do not carry the timeline.
+        self.assertNotIn('day', room_options(tuesday, '08:00-10:00', '')[0])
+
+    def test_room_cards_render_day_schedule(self):
+        page = self.client.get('/rooms/options/', {'date': '2026-12-08', 'window': '08:00-10:00', 'building': 'new'})
+        self.assertContains(page, '<summary>Jadwal Selasa</summary>')
+        self.assertContains(page, 'class="day-seg seg-class"')
+        self.assertNotContains(page, 'class="free"')  # timeline must not look like a free-room card

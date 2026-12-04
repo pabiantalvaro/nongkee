@@ -26,6 +26,19 @@
             <div class="dir-free-note">Menurut jadwal kuliah dan reservasi Nongkee</div>
           {% endif %}
         </div>
+        {% if room.day %}
+          <details class="room-day">
+            <summary>Jadwal {{ day_name }}</summary>
+            <div class="day-track" aria-hidden="true">
+              {% for seg in room.day.segments %}<span class="day-seg seg-{{ seg.kind }}" style="left:{{ seg.left }}%;width:{{ seg.width }}%" title="{{ seg.start }}–{{ seg.end }} {{ seg.label }}"></span>{% endfor %}
+              <span class="day-window" style="left:{{ room.day.window.left }}%;width:{{ room.day.window.width }}%" title="Waktu yang dipilih: {{ window }}"></span>
+            </div>
+            <div class="day-hours" aria-hidden="true">{% for hour in room.day.hours %}<span style="left:{{ hour.left }}%">{{ hour.label }}</span>{% endfor %}</div>
+            <ol class="day-list">
+              {% for seg in room.day.segments %}<li class="seg-{{ seg.kind }}"><span class="day-time">{{ seg.start }}–{{ seg.end }}</span> {{ seg.label }}</li>{% endfor %}
+            </ol>
+          </details>
+        {% endif %}
       </div>
       {% if not room.busy and can_start %}
         {% if request.user.is_authenticated %}<button type="button" class="quick-book-btn" data-room-book="{{ room.name }}">Start Meet Here</button>{% else %}<a class="quick-book-btn" href="{% url 'meets:login' %}?next={% url 'meets:rooms_page' %}">Sign in to start a meet</a>{% endif %}

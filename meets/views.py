@@ -100,13 +100,14 @@ def rooms(request):
 
     date = form.cleaned_data['date']
     window = form.cleaned_data['window']
-    options = room_options(date, window, building, include_casual=picker)
+    options = room_options(date, window, building, include_casual=picker, include_day=not picker)
     can_start = local_start(date, window) > timezone.now()
     return render(request, 'meets/room_cards.html', {
         'picker': picker,
         'rooms': options,
         'available': sum(not room['busy'] for room in options) if can_start else 0,
         'free_count': sum(not room['busy'] for room in options),
+        'day_name': DAYS[date.weekday()],
         'window': Meet.Window(window).label,
         'can_start': can_start,
     })
