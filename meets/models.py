@@ -74,6 +74,8 @@ class UserProfile(models.Model):
     github_handle = models.CharField(max_length=80, blank=True, default='')
     instagram_handle = models.CharField(max_length=80, blank=True, default='')
     steam_handle = models.CharField(max_length=80, blank=True, default='')
+    whatsapp = models.CharField(max_length=40, blank=True, default='')
+    line_id = models.CharField(max_length=60, blank=True, default='')
     website_url = models.CharField(max_length=200, blank=True, default='')
     enrolled_classes = models.JSONField(default=list, blank=True)
     interests = models.JSONField(default=list, blank=True)

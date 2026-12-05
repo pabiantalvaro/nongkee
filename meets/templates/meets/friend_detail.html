@@ -1,0 +1,157 @@
+<div class="friend-detail">
+  <div class="friend-detail-hero">
+    <div class="friend-detail-avatar" aria-hidden="true">
+      {% if friend_detail.avatar %}
+        <img src="{{ friend_detail.avatar }}" alt="{{ friend_detail.name }}" referrerpolicy="no-referrer">
+      {% else %}
+        {{ friend_detail.name|first|upper }}
+      {% endif %}
+    </div>
+    <div class="friend-detail-title">
+      <div class="friend-detail-badges">
+        <span class="status-pill {{ friend_detail.live_status.badge_class }}">{{ friend_detail.live_status.badge }}</span>
+        {% if friend_detail.major %}<span class="blog-tag">{{ friend_detail.major }}</span>{% endif %}
+      </div>
+      <h2 id="mt">{{ friend_detail.name }}</h2>
+      <p class="friend-detail-handle">@{{ friend_detail.username }}</p>
+      {% if friend_detail.custom_status %}
+        <p class="friend-detail-status">"{{ friend_detail.custom_status }}"</p>
+      {% endif %}
+      {% if friend_detail.bio %}
+        <p class="friend-detail-bio">{{ friend_detail.bio }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="friend-detail-grid">
+    <section class="friend-detail-box" aria-labelledby="contact-heading">
+      <h3 id="contact-heading">Informasi Kontak</h3>
+      {% if friend_detail.has_contact %}
+        <dl class="contact-list">
+          {% if friend_detail.contact.whatsapp %}
+            <div class="contact-row">
+              <dt>WhatsApp / HP</dt>
+              <dd>
+                {% if friend_detail.contact.whatsapp_url %}
+                  <a href="{{ friend_detail.contact.whatsapp_url }}" target="_blank" rel="noopener noreferrer">{{ friend_detail.contact.whatsapp }}</a>
+                {% else %}
+                  <span>{{ friend_detail.contact.whatsapp }}</span>
+                {% endif %}
+                <button type="button" class="mini-pill" data-copy-text="{{ friend_detail.contact.whatsapp }}">Salin</button>
+              </dd>
+            </div>
+          {% endif %}
+          {% if friend_detail.contact.line_id %}
+            <div class="contact-row">
+              <dt>LINE ID</dt>
+              <dd>
+                <span>{{ friend_detail.contact.line_id }}</span>
+                <button type="button" class="mini-pill" data-copy-text="{{ friend_detail.contact.line_id }}">Salin</button>
+              </dd>
+            </div>
+          {% endif %}
+          {% if friend_detail.contact.instagram_handle %}
+            <div class="contact-row">
+              <dt>Instagram</dt>
+              <dd>
+                <a href="https://instagram.com/{{ friend_detail.contact.instagram_handle }}" target="_blank" rel="noopener noreferrer">@{{ friend_detail.contact.instagram_handle }}</a>
+                <button type="button" class="mini-pill" data-copy-text="@{{ friend_detail.contact.instagram_handle }}">Salin</button>
+              </dd>
+            </div>
+          {% endif %}
+          {% if friend_detail.contact.github_handle %}
+            <div class="contact-row">
+              <dt>GitHub</dt>
+              <dd>
+                <a href="https://github.com/{{ friend_detail.contact.github_handle }}" target="_blank" rel="noopener noreferrer">{{ friend_detail.contact.github_handle }}</a>
+                <button type="button" class="mini-pill" data-copy-text="{{ friend_detail.contact.github_handle }}">Salin</button>
+              </dd>
+            </div>
+          {% endif %}
+          {% if friend_detail.contact.steam_handle %}
+            <div class="contact-row">
+              <dt>Steam</dt>
+              <dd>
+                <span>{{ friend_detail.contact.steam_handle }}</span>
+                <button type="button" class="mini-pill" data-copy-text="{{ friend_detail.contact.steam_handle }}">Salin</button>
+              </dd>
+            </div>
+          {% endif %}
+          {% if friend_detail.contact.website_url %}
+            <div class="contact-row">
+              <dt>Website / LinkedIn</dt>
+              <dd>
+                <a href="{{ friend_detail.contact.website_url }}" target="_blank" rel="noopener noreferrer">{{ friend_detail.contact.website_url }}</a>
+              </dd>
+            </div>
+          {% endif %}
+          {% if friend_detail.contact.email %}
+            <div class="contact-row">
+              <dt>Email</dt>
+              <dd>
+                <a href="mailto:{{ friend_detail.contact.email }}">{{ friend_detail.contact.email }}</a>
+                <button type="button" class="mini-pill" data-copy-text="{{ friend_detail.contact.email }}">Salin</button>
+              </dd>
+            </div>
+          {% endif %}
+        </dl>
+      {% else %}
+        <p class="friend-detail-empty">Teman ini belum menambahkan informasi kontak.</p>
+      {% endif %}
+    </section>
+
+    <section class="friend-detail-box" aria-labelledby="activity-heading">
+      <h3 id="activity-heading">Aktivitas &amp; Jadwal</h3>
+      <div class="friend-activity-stack">
+        {% if friend_detail.live_status.state == 'meet' %}
+          <div class="activity-item is-meet">
+            <strong>{{ friend_detail.live_status.title }}</strong>
+            <span>{{ friend_detail.live_status.location }} · {{ friend_detail.live_status.time }} WIB</span>
+          </div>
+        {% elif friend_detail.live_status.state == 'class' %}
+          <div class="activity-item is-class">
+            <strong>Sedang kuliah: {{ friend_detail.live_status.title }}</strong>
+            <span>{{ friend_detail.live_status.location }} · {{ friend_detail.live_status.time }} WIB</span>
+          </div>
+        {% endif %}
+
+        {% if friend_detail.next_class %}
+          <p class="next-class-line">Kelas berikutnya: <strong>{{ friend_detail.next_class.label }}</strong> · {{ friend_detail.next_class.day }}, {{ friend_detail.next_class.time }} WIB ({{ friend_detail.next_class.room }})</p>
+        {% endif %}
+
+        {% if friend_detail.classes %}
+          <div>
+            <span class="detail-sublabel">Kelas diikuti</span>
+            <div class="blog-tags-row">
+              {% for cls in friend_detail.classes %}
+                <span class="blog-tag">{{ cls }}</span>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+
+        {% if friend_detail.interests %}
+          <div>
+            <span class="detail-sublabel">Minat</span>
+            <div class="blog-tags-row">
+              {% for interest in friend_detail.interests %}
+                <span class="blog-tag">{{ interest }}</span>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  {% if request.user.is_authenticated and request.user.pk != friend_detail.id %}
+    <div class="friend-detail-footer">
+      <button type="button" class="ajak-btn" data-invite-user="{{ friend_detail.username }}">+ Ajak Nongkee</button>
+      <form method="post" action="{% url 'meets:friends_action' %}" onsubmit="return confirm('Hapus @{{ friend_detail.username }} dari daftar teman?');">
+        {% csrf_token %}
+        <input type="hidden" name="user_id" value="{{ friend_detail.id }}">
+        <button type="submit" name="action" value="unfriend" class="icon-ghost-btn danger">Hapus teman</button>
+      </form>
+    </div>
+  {% endif %}
+</div>

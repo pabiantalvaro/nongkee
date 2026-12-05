@@ -197,6 +197,10 @@
             {% endif %}
 
             <div class="friend-actions">
+              <button type="button" class="open-chat-btn" data-detail-url="{% url 'meets:friend_detail' item.user.pk %}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                <span>Kontak</span>
+              </button>
               {% if item.status.state == 'meet' and item.status.meet_id %}
                 <button type="button" class="view-meet-btn" data-detail-url="{% url 'meets:detail' item.status.meet_id %}" data-meet-href="{% url 'meets:home' %}?meet={{ item.status.meet_id }}">Lihat Meet</button>
               {% elif authenticated %}

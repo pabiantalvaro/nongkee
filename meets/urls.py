@@ -9,6 +9,7 @@ urlpatterns = [
     path('', views.home, name='home'),
     path('friends/', views.friends_view, name='friends'),
     path('friends/action/', views.friends_action, name='friends_action'),
+    path('friends/<int:pk>/', views.friend_detail, name='friend_detail'),
     path('my-meets/', views.home, {'page': 'mine'}, name='mine'),
     path('rooms/', views.home, {'page': 'rooms_page'}, name='rooms_page'),
     path('rooms/options/', views.rooms, name='room_options'),

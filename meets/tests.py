@@ -1,3 +1,129 @@
-from django.test import TestCase
+from datetime import date
 
-# Create your tests here.
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from .models import Friendship, Meet, RoomUse, UserProfile
+from .siak import build_timetable, parse_siak
+from .timetable import room_options, timetable
+
+User = get_user_model()
+
+
+class FreeUntilAndScheduleTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username='tester', password='password123')
+        # Pick a Monday so timetable entries exist
+        self.monday = date(2026, 12, 7)
+
+    def test_room_options_includes_free_until_and_sorts_longest_free_first(self):
+        options = room_options(self.monday, Meet.Window.MORNING, '', include_day=True)
+        self.assertTrue(len(options) > 0)
+        free_rooms = [r for r in options if not r['busy']]
+        busy_rooms = [r for r in options if r['busy']]
+        # Free rooms appear before busy rooms
+        self.assertEqual(options[:len(free_rooms)], free_rooms)
+        self.assertEqual(options[len(free_rooms):], busy_rooms)
+        # Among free rooms, free_until is sorted descending ('' / end-of-day first)
+        keys = [r.get('free_until') or '99:99' for r in free_rooms]
+        self.assertEqual(keys, sorted(keys, reverse=True))
+        # Each room includes daily timeline segments
+        for room in options[:5]:
+            self.assertIn('day', room)
+            self.assertTrue(len(room['day']['segments']) > 0)
+
+    def test_free_until_respects_later_nongkee_meet(self):
+        # Pick a room that is free in MORNING and later free or occupied after 13:00
+        options = room_options(self.monday, Meet.Window.MORNING, '')
+        free_all_day = next((r for r in options if not r['busy'] and not r['free_until']), None)
+        if not free_all_day:
+            self.skipTest('No all-day free room on Monday in timetable')
+        meet = Meet.objects.create(
+            title='Afternoon Study',
+            topic=Meet.Topic.STUDIES,
+            date=self.monday,
+            window=Meet.Window.EARLY_AFTERNOON,
+            room=free_all_day['name'],
+            host=self.user,
+        )
+        RoomUse.objects.create(
+            meet=meet,
+            room_key=free_all_day['name'],
+            date=self.monday,
+            window=Meet.Window.EARLY_AFTERNOON,
+        )
+        updated = room_options(self.monday, Meet.Window.MORNING, '', include_day=True)
+        target = next(r for r in updated if r['name'] == free_all_day['name'])
+        self.assertEqual(target['free_until'], '13:00')
+        self.assertTrue(any(seg['kind'] == 'meet' for seg in target['day']['segments']))
+
+    def test_rooms_options_endpoint_renders_summary_and_day_schedule(self):
+        response = self.client.get(reverse('meets:room_options'), {
+            'date': self.monday.isoformat(),
+            'window': Meet.Window.MORNING,
+            'building': 'new',
+            'picker': '0',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Jadwal Senin')
+        self.assertContains(response, 'ruang kosong pada')
+
+
+class SiakImportTests(TestCase):
+    SAMPLE_HTML = """
+    <table>
+      <tr><td colspan="6"><strong>CSGE601020</strong> - Dasar-Dasar Pemrograman 1 (4 SKS)</td></tr>
+      <tr>
+        <td>1</td><td>Kelas DDP1-A</td><td>40</td><td>1</td>
+        <td><ul><li>Senin, 08:00-09:40 (A1.10 (Ged Baru))</li></ul></td>
+        <td><ul><li>Dosen A</li></ul></td>
+      </tr>
+    </table>
+    """
+
+    def test_parse_and_build_timetable(self):
+        classes, problems = parse_siak(self.SAMPLE_HTML)
+        self.assertEqual(problems, [])
+        self.assertEqual(len(classes), 1)
+        self.assertEqual(classes[0]['room'], 'A1.10 (Ged Baru)')
+        combined, bad = build_timetable([self.SAMPLE_HTML, self.SAMPLE_HTML], ['Kantin Fasilkom'])
+        self.assertEqual(bad, [])
+        self.assertEqual(len(combined['classes']), 1)
+        self.assertEqual(combined['academic'], ['A1.10 (Ged Baru)'])
+        self.assertEqual(combined['casual'], ['Kantin Fasilkom'])
+
+
+class FriendDetailTests(TestCase):
+    def setUp(self):
+        self.alice = User.objects.create_user(username='alice', email='alice@ui.ac.id', password='password123')
+        self.bob = User.objects.create_user(username='bob', email='bob@ui.ac.id', password='password123')
+        self.charlie = User.objects.create_user(username='charlie', password='password123')
+        UserProfile.objects.create(
+            user=self.bob,
+            display_name='Bob Pacil',
+            whatsapp='081234567890',
+            line_id='bobline',
+            instagram_handle='bob.ig',
+            github_handle='bobdev',
+            website_url='bob.dev',
+        )
+        Friendship.objects.create(user=self.alice, friend=self.bob, status=Friendship.Status.ACCEPTED)
+        Friendship.objects.create(user=self.bob, friend=self.alice, status=Friendship.Status.ACCEPTED)
+
+    def test_friend_can_view_contact_details(self):
+        self.client.login(username='alice', password='password123')
+        response = self.client.get(reverse('meets:friend_detail', args=[self.bob.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '081234567890')
+        self.assertContains(response, 'https://wa.me/6281234567890')
+        self.assertContains(response, 'bobline')
+        self.assertContains(response, '@bob.ig')
+        self.assertContains(response, 'bobdev')
+        self.assertContains(response, 'https://bob.dev')
+        self.assertContains(response, 'bob@ui.ac.id')
+
+    def test_non_friend_is_forbidden(self):
+        self.client.login(username='charlie', password='password123')
+        response = self.client.get(reverse('meets:friend_detail', args=[self.bob.pk]))
+        self.assertEqual(response.status_code, 403)

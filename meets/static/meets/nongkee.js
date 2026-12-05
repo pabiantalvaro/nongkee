@@ -151,6 +151,27 @@ if (directory) {
       const button = event.target.closest('[data-room-book]');
       if (button) openCreate(button, filters.read(), button.dataset.roomBook);
     });
+
+    // Search rooms by name & filter free-only; reapplied whenever the grid reloads.
+    const search = document.querySelector('#room-search');
+    const onlyFree = document.querySelector('#only-free');
+    const noResults = document.querySelector('#room-no-results');
+    const applyRoomFilters = () => {
+      const query = (search?.value || '').trim().toLowerCase();
+      const freeOnly = Boolean(onlyFree?.checked);
+      const cards = [...grid.querySelectorAll('[data-name]')];
+      cards.forEach(card => {
+        const matchQuery = !query || card.dataset.name.includes(query);
+        const matchFree = !freeOnly || !card.classList.contains('busy');
+        card.hidden = !(matchQuery && matchFree);
+      });
+      if (noResults) {
+        noResults.hidden = (!query && !freeOnly) || !cards.length || cards.some(card => !card.hidden);
+      }
+    };
+    search?.addEventListener('input', applyRoomFilters);
+    onlyFree?.addEventListener('change', applyRoomFilters);
+    new MutationObserver(applyRoomFilters).observe(grid, { childList: true });
   }
 }
 
@@ -318,8 +339,18 @@ document.querySelector('#copyHandleBtn')?.addEventListener('click', async functi
   } catch (e) {}
 });
 
-// Global click handlers for Ajak Nongkee and modal dismissal
-document.addEventListener('click', event => {
+// Global click handlers for Ajak Nongkee, copy buttons, and modal dismissal
+document.addEventListener('click', async event => {
+  const copyBtn = event.target.closest('[data-copy-text]');
+  if (copyBtn) {
+    try {
+      await navigator.clipboard.writeText(copyBtn.dataset.copyText || '');
+      const prev = copyBtn.textContent;
+      copyBtn.textContent = 'Tersalin!';
+      setTimeout(() => { copyBtn.textContent = prev; }, 1500);
+    } catch (e) {}
+    return;
+  }
   const ajakBtn = event.target.closest('[data-invite-user]');
   if (ajakBtn) {
     const target = ajakBtn.dataset.inviteUser;

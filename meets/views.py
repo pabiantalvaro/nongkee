@@ -107,12 +107,14 @@ def rooms(request):
 
     date = form.cleaned_data['date']
     window = form.cleaned_data['window']
-    options = room_options(date, window, building, include_casual=picker)
+    options = room_options(date, window, building, include_casual=picker, include_day=not picker)
     can_start = local_start(date, window) > timezone.now()
     return render(request, 'meets/room_cards.html', {
         'picker': picker,
         'rooms': options,
         'available': sum(not room['busy'] for room in options) if can_start else 0,
+        'free_count': sum(not room['busy'] for room in options),
+        'day_name': DAYS[date.weekday()],
         'window': Meet.Window(window).label,
         'can_start': can_start,
     })
@@ -500,3 +502,70 @@ def google_auth(request):
     if request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.content_type == 'application/json':
         return JsonResponse({'success': True, 'redirect': next_url, 'created': created})
     return redirect(next_url)
+
+
+def _whatsapp_url(raw):
+    digits = re.sub(r'\D+', '', raw or '')
+    if not digits:
+        return ''
+    if digits.startswith('0'):
+        digits = '62' + digits[1:]
+    return f'https://wa.me/{digits}' if len(digits) >= 8 else ''
+
+
+@require_GET
+@never_cache
+def friend_detail(request, pk):
+    target_user = get_object_or_404(User, pk=pk)
+    if request.user.is_authenticated and request.user.pk != target_user.pk:
+        is_friend = Friendship.objects.filter(
+            user=request.user, friend=target_user, status=Friendship.Status.ACCEPTED
+        ).exists()
+        if not is_friend:
+            return HttpResponseForbidden('Only friends can view contact details.')
+
+    profile, _ = UserProfile.objects.get_or_create(user=target_user)
+    viewer_profile = UserProfile.objects.get_or_create(user=request.user)[0] if request.user.is_authenticated else None
+    my_classes = set(viewer_profile.enrolled_classes or []) if viewer_profile else set()
+    my_interests = {i.casefold() for i in (viewer_profile.interests or [])} if viewer_profile else set()
+
+    website = (profile.website_url or '').strip()
+    if website and not re.match(r'^https?://', website, re.IGNORECASE):
+        website = f'https://{website}'
+
+    contact = {
+        'whatsapp': (profile.whatsapp or '').strip(),
+        'whatsapp_url': _whatsapp_url(profile.whatsapp),
+        'line_id': (profile.line_id or '').strip(),
+        'instagram_handle': (profile.instagram_handle or '').strip().lstrip('@'),
+        'github_handle': (profile.github_handle or '').strip().lstrip('@'),
+        'steam_handle': (profile.steam_handle or '').strip(),
+        'website_url': website,
+        'email': (target_user.email or '').strip(),
+    }
+    has_contact = any(contact[k] for k in ('whatsapp', 'line_id', 'instagram_handle', 'github_handle', 'steam_handle', 'website_url', 'email'))
+
+    classes = list(profile.enrolled_classes or [])
+    interests = list(profile.interests or [])
+    shared_classes = [c for c in classes if c in my_classes]
+    shared_interests = [i for i in interests if i.casefold() in my_interests]
+
+    return render(request, 'meets/friend_detail.html', {
+        'friend_detail': {
+            'id': target_user.pk,
+            'name': profile.display_name or target_user.username,
+            'username': target_user.username,
+            'avatar': profile.avatar_url or '',
+            'major': profile.major or '',
+            'custom_status': profile.custom_status or '',
+            'bio': profile.bio or '',
+            'live_status': get_user_status(target_user),
+            'next_class': next_class(classes),
+            'classes': classes,
+            'shared_classes': shared_classes,
+            'interests': interests,
+            'shared_interests': shared_interests,
+            'contact': contact,
+            'has_contact': has_contact,
+        },
+    })

@@ -35,6 +35,11 @@
         <p class="view-subtitle">Real-time classroom availability synced with Fasilkom UI academic timetable</p>
       </div>
       <div class="room-view-controls" id="directoryFilters">{% include 'meets/room_filters.html' %}</div>
+      <div class="discover-tools availability">
+        <input type="search" id="room-search" placeholder="Cari ruang, mis. A6.10 atau Lab…" aria-label="Cari ruang">
+        <label><input type="checkbox" id="only-free"> Hanya ruang kosong</label>
+      </div>
+      <p id="room-no-results" class="notice" hidden>Tidak ada ruang yang cocok dengan pencarian.</p>
       <div id="roomsGrid" aria-live="polite"></div>
     </main>
   {% else %}
